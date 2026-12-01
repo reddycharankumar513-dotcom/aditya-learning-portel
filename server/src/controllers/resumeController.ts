@@ -5,6 +5,7 @@ import { ResumeAnalysis } from '../models/ResumeAnalysis.js';
 import { User } from '../models/User.js';
 import { ResumeParserService } from '../services/resumeParserService.js';
 import { AIService } from '../services/ai/AIService.js';
+import { getAuthUserId } from '../utils/requestHelpers.js';
 
 // Multer memory storage (files kept in memory buffer for security & instant parsing)
 const upload = multer({
@@ -36,7 +37,7 @@ export const resumeController = {
    */
   async uploadAndAnalyze(req: Request, res: Response) {
     try {
-      const userId = (req as any).user?.userId || (req as any).user?._id;
+      const userId = getAuthUserId(req);
       if (!userId) {
         return res.status(401).json({ success: false, message: 'Authentication required' });
       }
@@ -159,7 +160,7 @@ export const resumeController = {
    */
   async getResumes(req: Request, res: Response) {
     try {
-      const userId = (req as any).user?.userId || (req as any).user?._id;
+      const userId = getAuthUserId(req);
       const resumes = await Resume.find({ user: userId })
         .sort({ createdAt: -1 })
         .populate('latestAnalysis');
@@ -176,7 +177,8 @@ export const resumeController = {
    */
   async getResumeById(req: Request, res: Response) {
     try {
-      const userId = (req as any).user?.userId || (req as any).user?._id;
+      const userId = getAuthUserId(req);
+      if (!userId) return res.status(401).json({ success: false, message: 'Authentication required' });
       const { id } = req.params;
 
       const resume = await Resume.findById(id).populate('latestAnalysis');
@@ -200,7 +202,8 @@ export const resumeController = {
    */
   async matchJobDescription(req: Request, res: Response) {
     try {
-      const userId = (req as any).user?.userId || (req as any).user?._id;
+      const userId = getAuthUserId(req);
+      if (!userId) return res.status(401).json({ success: false, message: 'Authentication required' });
       const { id } = req.params;
       const { jobDescription } = req.body;
 
@@ -240,7 +243,8 @@ export const resumeController = {
    */
   async improveResume(req: Request, res: Response) {
     try {
-      const userId = (req as any).user?.userId || (req as any).user?._id;
+      const userId = getAuthUserId(req);
+      if (!userId) return res.status(401).json({ success: false, message: 'Authentication required' });
       const { id } = req.params;
 
       const resume = await Resume.findById(id);
@@ -270,7 +274,8 @@ export const resumeController = {
    */
   async updateSections(req: Request, res: Response) {
     try {
-      const userId = (req as any).user?.userId || (req as any).user?._id;
+      const userId = getAuthUserId(req);
+      if (!userId) return res.status(401).json({ success: false, message: 'Authentication required' });
       const { id } = req.params;
       const { summary, projects, skills, acceptedSuggestion } = req.body;
 
@@ -316,7 +321,8 @@ export const resumeController = {
    */
   async exportResume(req: Request, res: Response) {
     try {
-      const userId = (req as any).user?.userId || (req as any).user?._id;
+      const userId = getAuthUserId(req);
+      if (!userId) return res.status(401).json({ success: false, message: 'Authentication required' });
       const { id } = req.params;
 
       const resume = await Resume.findById(id);
@@ -388,7 +394,7 @@ export const resumeController = {
    */
   async getResumeAnalyses(req: Request, res: Response) {
     try {
-      const userId = (req as any).user?.userId || (req as any).user?._id;
+      const userId = getAuthUserId(req);
       const analyses = await ResumeAnalysis.find({ user: userId }).sort({ createdAt: -1 });
 
       return res.json({

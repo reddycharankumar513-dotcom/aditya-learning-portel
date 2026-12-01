@@ -3,10 +3,11 @@ import { Company } from '../models/Company.js';
 import { Opportunity } from '../models/Opportunity.js';
 import { CareerApplication } from '../models/CareerApplication.js';
 import { User } from '../models/User.js';
+import { getAuthUserId } from '../utils/requestHelpers.js';
 
 export const getEmployerProfile = async (req: Request, res: Response): Promise<void> => {
   try {
-    const userId = (req as any).user?.userId;
+    const userId = getAuthUserId(req);
     let company = await Company.findOne({ user: userId });
 
     if (!company) {
@@ -35,7 +36,7 @@ export const getEmployerProfile = async (req: Request, res: Response): Promise<v
 
 export const updateEmployerProfile = async (req: Request, res: Response): Promise<void> => {
   try {
-    const userId = (req as any).user?.userId;
+    const userId = getAuthUserId(req);
     const { companyName, businessEmail, website, industry, description, recruiterName, designation } = req.body;
 
     let company = await Company.findOne({ user: userId });
@@ -65,7 +66,7 @@ export const updateEmployerProfile = async (req: Request, res: Response): Promis
 
 export const getEmployerDashboard = async (req: Request, res: Response): Promise<void> => {
   try {
-    const userId = (req as any).user?.userId;
+    const userId = getAuthUserId(req);
 
     const [activeJobsCount, totalApplications, recentApplications] = await Promise.all([
       Opportunity.countDocuments(),
@@ -97,7 +98,7 @@ export const getEmployerDashboard = async (req: Request, res: Response): Promise
 
 export const createJobListing = async (req: Request, res: Response): Promise<void> => {
   try {
-    const userId = (req as any).user?.userId;
+    const userId = getAuthUserId(req);
     const {
       title,
       company = 'NexGen Technology Labs',
@@ -141,7 +142,7 @@ export const createJobListing = async (req: Request, res: Response): Promise<voi
 
 export const getEmployerJobs = async (req: Request, res: Response): Promise<void> => {
   try {
-    const userId = (req as any).user?.userId;
+    const userId = getAuthUserId(req);
     const jobs = await Opportunity.find().sort({ createdAt: -1 });
 
     res.json({

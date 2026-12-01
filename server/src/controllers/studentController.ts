@@ -1,10 +1,11 @@
 import { Request, Response } from 'express';
 import { User } from '../models/User.js';
 import { Assessment } from '../models/Assessment.js';
+import { getAuthUserId } from '../utils/requestHelpers.js';
 
 export const getStudentProfile = async (req: Request, res: Response): Promise<void> => {
   try {
-    const userId = (req as any).user?.userId;
+    const userId = getAuthUserId(req);
     if (!userId) {
       res.status(401).json({ message: 'Authentication required' });
       return;
@@ -27,7 +28,7 @@ export const getStudentProfile = async (req: Request, res: Response): Promise<vo
 
 export const updateStudentProfile = async (req: Request, res: Response): Promise<void> => {
   try {
-    const userId = (req as any).user?.userId;
+    const userId = getAuthUserId(req);
     if (!userId) {
       res.status(401).json({ message: 'Authentication required' });
       return;
@@ -92,7 +93,7 @@ export const updateStudentProfile = async (req: Request, res: Response): Promise
 
 export const getAssessments = async (req: Request, res: Response): Promise<void> => {
   try {
-    const userId = (req as any).user?.userId;
+    const userId = getAuthUserId(req);
     const assessments = await Assessment.find({ user: userId }).sort({ createdAt: -1 });
 
     res.json({
@@ -106,7 +107,7 @@ export const getAssessments = async (req: Request, res: Response): Promise<void>
 
 export const submitAssessment = async (req: Request, res: Response): Promise<void> => {
   try {
-    const userId = (req as any).user?.userId;
+    const userId = getAuthUserId(req);
     const { title, domain, answers } = req.body;
 
     // Default assessment sample questions

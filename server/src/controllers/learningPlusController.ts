@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { Roadmap, IRoadmapStage } from '../models/Roadmap.js';
 import { CodingSubmission } from '../models/CodingSubmission.js';
 import { User } from '../models/User.js';
+import { getAuthUserId } from '../utils/requestHelpers.js';
 
 // Pre-defined Curated Coding Problem Catalog
 export const CODING_PROBLEMS = [
@@ -169,7 +170,7 @@ export const generateDefaultRoadmap = (targetRole: string): IRoadmapStage[] => {
 
 export const getPersonalizedRoadmap = async (req: Request, res: Response): Promise<void> => {
   try {
-    const userId = (req as any).user?.userId;
+    const userId = getAuthUserId(req);
     const user = await User.findById(userId);
 
     const targetRole = user?.preferredRoles?.[0] || 'Full Stack Developer';
@@ -197,7 +198,7 @@ export const getPersonalizedRoadmap = async (req: Request, res: Response): Promi
 
 export const toggleRoadmapMilestone = async (req: Request, res: Response): Promise<void> => {
   try {
-    const userId = (req as any).user?.userId;
+    const userId = getAuthUserId(req);
     const { topicId, completed } = req.body;
 
     const roadmap = await Roadmap.findOne({ user: userId });
@@ -243,7 +244,7 @@ export const getCodingProblems = async (req: Request, res: Response): Promise<vo
 
 export const runCodeSubmission = async (req: Request, res: Response): Promise<void> => {
   try {
-    const userId = (req as any).user?.userId;
+    const userId = getAuthUserId(req);
     const { problemId, language, code } = req.body;
 
     const problem = CODING_PROBLEMS.find((p) => p.id === problemId);

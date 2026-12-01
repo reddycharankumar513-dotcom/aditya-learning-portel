@@ -1,17 +1,11 @@
 import { Request, Response } from 'express';
-import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import { User, IUser } from '../models/User.js';
 import { ENV } from '../config/env.js';
 import { AuthenticatedRequest } from '../middleware/authMiddleware.js';
+import { signUserToken } from '../utils/requestHelpers.js';
 
-const signToken = (user: IUser): string => {
-  return jwt.sign(
-    { id: user._id, role: user.role, email: user.email },
-    ENV.JWT_SECRET,
-    { expiresIn: '7d' }
-  );
-};
+const signToken = (user: IUser): string => signUserToken(user);
 
 export const register = async (req: Request, res: Response): Promise<void> => {
   try {

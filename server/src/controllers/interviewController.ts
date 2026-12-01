@@ -2,10 +2,11 @@ import { Request, Response } from 'express';
 import { Interview } from '../models/Interview.js';
 import { User } from '../models/User.js';
 import { generateQuestionsForRole, evaluateInterviewSubmission } from '../services/interviewAIService.js';
+import { getAuthUserId } from '../utils/requestHelpers.js';
 
 export const createInterview = async (req: Request, res: Response): Promise<void> => {
   try {
-    const userId = (req as any).user?.userId;
+    const userId = getAuthUserId(req);
     const {
       role = 'Full Stack Developer',
       experienceLevel = 'Fresher / Entry',
@@ -171,7 +172,7 @@ export const completeInterview = async (req: Request, res: Response): Promise<vo
 
 export const getInterviewHistory = async (req: Request, res: Response): Promise<void> => {
   try {
-    const userId = (req as any).user?.userId;
+    const userId = getAuthUserId(req);
     const interviews = await Interview.find({ user: userId })
       .sort({ createdAt: -1 })
       .select('role type difficulty mode status overallScore categoryScores createdAt durationMinutes');

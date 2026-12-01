@@ -1,7 +1,8 @@
 import { Request, Response } from 'express';
-import { Opportunity, IOpportunity } from '../models/Opportunity.js';
+import { Opportunity } from '../models/Opportunity.js';
 import { CareerApplication } from '../models/CareerApplication.js';
 import { User } from '../models/User.js';
+import { getAuthUserId } from '../utils/requestHelpers.js';
 
 // Pre-seeded Initial Verified Opportunities
 const SEED_OPPORTUNITIES = [
@@ -57,7 +58,7 @@ const SEED_OPPORTUNITIES = [
 
 export const getOpportunities = async (req: Request, res: Response): Promise<void> => {
   try {
-    const userId = (req as any).user?.userId;
+    const userId = getAuthUserId(req);
     const { category, search, workMode } = req.query;
 
     let count = await Opportunity.countDocuments();
@@ -119,7 +120,7 @@ export const getOpportunities = async (req: Request, res: Response): Promise<voi
 
 export const applyToOpportunity = async (req: Request, res: Response): Promise<void> => {
   try {
-    const userId = (req as any).user?.userId;
+    const userId = getAuthUserId(req);
     const { opportunityId, notes } = req.body;
 
     const opportunity = await Opportunity.findById(opportunityId);
@@ -162,7 +163,7 @@ export const applyToOpportunity = async (req: Request, res: Response): Promise<v
 
 export const getMyApplications = async (req: Request, res: Response): Promise<void> => {
   try {
-    const userId = (req as any).user?.userId;
+    const userId = getAuthUserId(req);
     const applications = await CareerApplication.find({ user: userId })
       .populate('opportunity')
       .sort({ updatedAt: -1 });
@@ -178,7 +179,7 @@ export const getMyApplications = async (req: Request, res: Response): Promise<vo
 
 export const updateApplicationStage = async (req: Request, res: Response): Promise<void> => {
   try {
-    const userId = (req as any).user?.userId;
+    const userId = getAuthUserId(req);
     const { applicationId, status, notes, interviewDate } = req.body;
 
     const application = await CareerApplication.findOne({

@@ -5,6 +5,7 @@ import { ENV } from '../config/env.js';
 import { Payment } from '../models/Payment.js';
 import { User } from '../models/User.js';
 import { entitlementService } from '../services/entitlementService.js';
+import { getAuthUserId } from '../utils/requestHelpers.js';
 
 // Available Student & Credit Products
 export const CATALOG_PRODUCTS = {
@@ -473,7 +474,7 @@ export const handleWebhook = async (req: Request, res: Response): Promise<void> 
 
 export const getPaymentHistory = async (req: Request, res: Response): Promise<void> => {
   try {
-    const userId = (req as any).user?.userId;
+    const userId = getAuthUserId(req);
     const payments = await Payment.find({ user: userId }).sort({ createdAt: -1 });
 
     res.json({

@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { Assessment, IAssessmentQuestion } from '../models/Assessment.js';
 import { User } from '../models/User.js';
 import { AIService } from '../services/ai/AIService.js';
+import { getAuthUserId } from '../utils/requestHelpers.js';
 
 export const assessmentController = {
   /**
@@ -10,7 +11,7 @@ export const assessmentController = {
    */
   async generateAssessment(req: Request, res: Response) {
     try {
-      const userId = (req as any).user?.userId || (req as any).user?._id;
+      const userId = getAuthUserId(req);
       if (!userId) {
         return res.status(401).json({ success: false, message: 'Authentication required' });
       }
@@ -75,7 +76,7 @@ export const assessmentController = {
    */
   async getAssessments(req: Request, res: Response) {
     try {
-      const userId = (req as any).user?.userId || (req as any).user?._id;
+      const userId = getAuthUserId(req);
       const assessments = await Assessment.find({ user: userId })
         .sort({ createdAt: -1 })
         .select('-questions.correctAnswer');
@@ -95,7 +96,8 @@ export const assessmentController = {
    */
   async getAssessmentById(req: Request, res: Response) {
     try {
-      const userId = (req as any).user?.userId || (req as any).user?._id;
+      const userId = getAuthUserId(req);
+      if (!userId) return res.status(401).json({ success: false, message: 'Authentication required' });
       const { id } = req.params;
 
       const assessment = await Assessment.findById(id);
@@ -122,7 +124,8 @@ export const assessmentController = {
    */
   async startAssessment(req: Request, res: Response) {
     try {
-      const userId = (req as any).user?.userId || (req as any).user?._id;
+      const userId = getAuthUserId(req);
+      if (!userId) return res.status(401).json({ success: false, message: 'Authentication required' });
       const { id } = req.params;
 
       const assessment = await Assessment.findById(id);
@@ -156,7 +159,8 @@ export const assessmentController = {
    */
   async submitAssessment(req: Request, res: Response) {
     try {
-      const userId = (req as any).user?.userId || (req as any).user?._id;
+      const userId = getAuthUserId(req);
+      if (!userId) return res.status(401).json({ success: false, message: 'Authentication required' });
       const { id } = req.params;
       const { answers = {} } = req.body; // e.g. { "1": 0, "2": 1, ... }
 

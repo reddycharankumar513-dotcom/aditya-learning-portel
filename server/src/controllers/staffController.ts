@@ -1,9 +1,8 @@
 import { Request, Response } from 'express';
-import jwt from 'jsonwebtoken';
 import { User } from '../models/User.js';
 import { Payment } from '../models/Payment.js';
-import { ENV } from '../config/env.js';
 import { AuthenticatedRequest } from '../middleware/authMiddleware.js';
+import { escapeRegex, signUserToken } from '../utils/requestHelpers.js';
 
 export const staffLogin = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -19,10 +18,11 @@ export const staffLogin = async (req: Request, res: Response): Promise<void> => 
     }
 
     // Lookup staff by email or name
+    const safeIdentifier = escapeRegex(identifier);
     const user = await User.findOne({
       $or: [
         { email: identifier },
-        { name: new RegExp(`^${identifier}$`, 'i') },
+        { name: new RegExp(`^${safeIdentifier}$`, 'i') },
       ],
     }).select('+password');
 
@@ -57,16 +57,21 @@ export const staffLogin = async (req: Request, res: Response): Promise<void> => 
       return;
     }
 
+    // Check account suspension
+    if (user.isSuspended) {
+      res.status(403).json({
+        success: false,
+        message: 'Staff account is suspended. Contact an administrator.',
+      });
+      return;
+    }
+
     // Record last login timestamp
     user.lastLoginAt = new Date();
     await user.save({ validateBeforeSave: false });
 
     // Generate JWT token
-    const token = jwt.sign(
-      { id: user._id, role: user.role, email: user.email },
-      ENV.JWT_SECRET,
-      { expiresIn: '7d' }
-    );
+    const token = signUserToken(user);
 
     res.json({
       success: true,
