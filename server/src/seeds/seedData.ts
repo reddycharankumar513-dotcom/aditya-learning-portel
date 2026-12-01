@@ -40,6 +40,7 @@ export const seedDatabase = async (): Promise<void> => {
         email: 'admin@aditya-ed.org',
         password: adminHashedPassword,
         role: 'admin',
+        adminRole: 'super_admin',
         country: 'India',
         educationStatus: 'Platform Administrator',
         learningInterests: ['Artificial Intelligence & ML', 'Software Development'],

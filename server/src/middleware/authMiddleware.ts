@@ -75,6 +75,15 @@ export const requireAuth = async (
         }
       }
 
+      if (user.isSuspended) {
+        res.status(403).json({
+          message: user.suspensionReason
+            ? `Account suspended: ${user.suspensionReason}`
+            : 'Your account has been suspended. Please contact support.',
+        });
+        return;
+      }
+
       req.user = user;
       return next();
     }
@@ -96,6 +105,15 @@ export const requireAuth = async (
 
     if (!user) {
       res.status(401).json({ message: 'User belonging to this token no longer exists.' });
+      return;
+    }
+
+    if (user.isSuspended) {
+      res.status(403).json({
+        message: user.suspensionReason
+          ? `Account suspended: ${user.suspensionReason}`
+          : 'Your account has been suspended. Please contact support.',
+      });
       return;
     }
 

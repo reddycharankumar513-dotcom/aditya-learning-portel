@@ -180,7 +180,6 @@ const UserSchema = new Schema<IUser>(
     adminRole: {
       type: String,
       enum: ['super_admin', 'finance_admin', 'content_admin', 'support_admin'],
-      default: 'super_admin',
     },
     permissions: {
       type: [String],
@@ -217,12 +216,12 @@ UserSchema.pre('save', async function (next) {
   next();
 });
 
-// Compare password method
+// Compare password method (strictly bcrypt-hashed passwords)
 UserSchema.methods.comparePassword = async function (candidate: string): Promise<boolean> {
-  if (this.password && this.password.startsWith('$2')) {
-    return bcrypt.compare(candidate, this.password);
+  if (!this.password || !this.password.startsWith('$2')) {
+    return false;
   }
-  return candidate === this.password;
+  return bcrypt.compare(candidate, this.password);
 };
 
 export const User = mongoose.model<IUser>('User', UserSchema);
