@@ -8,37 +8,48 @@ import { auditLogService } from '../services/auditLogService.js';
 const DEFAULT_AI_CONFIG = {
   providers: [
     {
-      id: 'gemini',
-      name: 'Google Gemini',
-      model: 'gemini-1.5-pro-latest',
+      id: 'groq',
+      name: 'Groq Cloud (Ultra-Fast)',
+      model: 'llama-3.3-70b-versatile',
       isActive: true,
       isDefault: true,
       isFallback: false,
-      maxTokens: 2048,
-      temperature: 0.7,
-      timeoutMs: 30000,
-    },
-    {
-      id: 'anthropic',
-      name: 'Anthropic Claude',
-      model: 'claude-3-5-sonnet-20241022',
-      isActive: true,
-      isDefault: false,
-      isFallback: true,
-      maxTokens: 2048,
-      temperature: 0.7,
+      maxTokens: 4096,
+      temperature: 0.2,
       timeoutMs: 30000,
     },
     {
       id: 'openai',
-      name: 'OpenAI GPT-4o',
-      model: 'gpt-4o',
-      isActive: false,
+      name: 'OpenAI GPT-4o Mini',
+      model: 'gpt-4o-mini',
+      isActive: true,
       isDefault: false,
-      isFallback: false,
-      maxTokens: 2048,
-      temperature: 0.7,
+      isFallback: true,
+      maxTokens: 4096,
+      temperature: 0.2,
       timeoutMs: 30000,
+    },
+    {
+      id: 'anthropic',
+      name: 'Anthropic Claude 3.5',
+      model: 'claude-3-5-sonnet-20241022',
+      isActive: true,
+      isDefault: false,
+      isFallback: true,
+      maxTokens: 4096,
+      temperature: 0.2,
+      timeoutMs: 30000,
+    },
+    {
+      id: 'rule-engine',
+      name: 'Learnova Rule Engine',
+      model: 'pedagogical-rules-v2',
+      isActive: true,
+      isDefault: false,
+      isFallback: true,
+      maxTokens: 2048,
+      temperature: 0.0,
+      timeoutMs: 5000,
     },
   ],
   features: {
@@ -274,6 +285,67 @@ export const adminAIController = {
       });
     } catch (err: any) {
       return res.status(500).json({ success: false, message: err.message });
+    }
+  },
+
+  /**
+   * GET /api/admin/ai/models
+   * Returns all active models registered in AIModelRegistry with pricing & capabilities
+   */
+  async getAvailableModels(req: AuthenticatedRequest, res: Response) {
+    try {
+      const { AIModelRegistry } = await import('../services/ai/AIModelRegistry.js');
+      const models = AIModelRegistry.getAllActiveModels();
+      return res.status(200).json({ success: true, models });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, message: err.message });
+    }
+  },
+
+  /**
+   * POST /api/admin/ai/test-connection
+   * Tests connectivity and measures latency to a specific provider
+   */
+  async testConnection(req: AuthenticatedRequest, res: Response) {
+    try {
+      const { provider: providerName, model } = req.body;
+      const { AIProviderFactory } = await import('../services/ai/AIProviderFactory.js');
+
+      const provider = AIProviderFactory.getProvider(providerName || 'groq');
+      if (!provider) {
+        return res.status(404).json({ success: false, message: `Provider "${providerName}" not found.` });
+      }
+
+      if (!provider.isConfigured() && provider.name !== 'rule-engine') {
+        return res.status(400).json({
+          success: false,
+          message: `Provider "${provider.name}" API key is not configured in environment or Secret Manager.`,
+        });
+      }
+
+      const startTime = Date.now();
+      const testResult = await provider.generateStructuredCompletion<{ status: string }>(
+        'Respond with a JSON object { "status": "connected" }',
+        'You are a connectivity test responder.',
+        { model, maxTokens: 100, timeoutMs: 15000 }
+      );
+
+      const latencyMs = Date.now() - startTime;
+
+      return res.status(200).json({
+        success: true,
+        message: `Successfully connected to ${provider.name}`,
+        latencyMs,
+        provider: provider.name,
+        model: testResult.model,
+        tokensUsed: testResult.totalTokens,
+        estimatedCostUSD: testResult.estimatedCostUSD,
+      });
+    } catch (err: any) {
+      return res.status(502).json({
+        success: false,
+        message: `Connection test failed: ${err.message}`,
+      });
     }
   },
 };

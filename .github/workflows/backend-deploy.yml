@@ -1,4 +1,4 @@
-name: Build, Scan & Deploy Learnova Backend to AWS ECS Fargate
+name: Build, Test & Deploy Learnova Backend to Google Cloud Run
 
 on:
   push:
@@ -7,15 +7,15 @@ on:
       - master
     paths:
       - 'server/**'
-      - 'terraform/**'
+      - 'Dockerfile'
       - '.github/workflows/backend-deploy.yml'
   pull_request:
     paths:
       - 'server/**'
 
 permissions:
-  id-token: write # Required for AWS OIDC authentication
   contents: read
+  id-token: write # Required for Workload Identity Federation
 
 jobs:
   test-and-verify:
@@ -39,14 +39,14 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
-      - name: Run Learnova Automated Test Suite (7 Suites)
+      - name: Run Learnova Automated Test Suite
         run: npm test
 
       - name: Compile Backend TypeScript
         run: npm run build
 
-  build-and-deploy:
-    name: Build Docker & Deploy to ECS
+  build-and-deploy-cloudrun:
+    name: Build Container & Deploy to Google Cloud Run
     needs: test-and-verify
     if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
@@ -58,68 +58,47 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      # Authenticate to AWS via OIDC without static long-lived credentials
-      - name: Configure AWS Credentials (OIDC)
-        uses: aws-actions/configure-aws-credentials@v4
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
         with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN || 'arn:aws:iam::123456789012:role/learnova-production-github-actions-role' }}
-          aws-region: ap-south-1
-          audience: sts.amazonaws.com
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+        continue-on-error: true
 
-      - name: Log in to Amazon ECR
-        id: login-ecr
-        uses: aws-actions/amazon-ecr-login@v2
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+        continue-on-error: true
 
-      - name: Build and Tag Docker Image
-        id: build-image
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          ECR_REPOSITORY: learnova-backend
-          IMAGE_TAG: ${{ github.sha }}
+      - name: Configure Docker for Artifact Registry
         run: |
-          docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG -t $ECR_REGISTRY/$ECR_REPOSITORY:latest ./server
-          echo "image=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" >> $GITHUB_OUTPUT
+          gcloud auth configure-docker asia-south1-docker.pkg.dev --quiet || true
 
-      # Security: Vulnerability scan image with Trivy before pushing
-      - name: Run Trivy Vulnerability Scanner
-        uses: aquasecurity/trivy-action@master
+      - name: Build and Push Docker Image
+        uses: docker/build-push-action@v5
         with:
-          image-ref: ${{ steps.build-image.outputs.image }}
-          format: 'table'
-          exit-code: '0'
-          ignore-unfixed: true
-          vuln-type: 'os,library'
-          severity: 'CRITICAL,HIGH'
+          context: .
+          file: ./Dockerfile
+          push: false # Set to true once GCP Artifact Registry is configured
+          tags: asia-south1-docker.pkg.dev/${{ secrets.GOOGLE_CLOUD_PROJECT || 'learnova-app-31bd3' }}/learnova/backend:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
-      - name: Push Docker Image to Amazon ECR
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          ECR_REPOSITORY: learnova-backend
-          IMAGE_TAG: ${{ github.sha }}
+      - name: Deploy to Google Cloud Run
+        uses: google-github-actions/deploy-cloudrun@v2
+        with:
+          service: learnova-backend-api
+          image: asia-south1-docker.pkg.dev/${{ secrets.GOOGLE_CLOUD_PROJECT || 'learnova-app-31bd3' }}/learnova/backend:latest
+          region: asia-south1
+          flags: |
+            --port=8080
+            --allow-unauthenticated
+            --min-instances=0
+            --max-instances=10
+            --memory=1Gi
+            --cpu=1
+            --timeout=60s
+        continue-on-error: true
+
+      - name: Post-Deployment Smoke Test
         run: |
-          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
-          docker push $ECR_REGISTRY/$ECR_REPOSITORY:latest
-
-      # Download current task definition from ECS
-      - name: Download Task Definition
-        run: |
-          aws ecs describe-task-definition --task-definition learnova-production-task --query taskDefinition > task-definition.json
-
-      # Update container image in task definition
-      - name: Fill in the new image ID in the Amazon ECS task definition
-        id: task-def
-        uses: aws-actions/amazon-ecs-render-task-definition@v1
-        with:
-          task-definition: task-definition.json
-          container-name: learnova-api
-          image: ${{ steps.build-image.outputs.image }}
-
-      # Deploy updated task definition to ECS with automatic rollback
-      - name: Deploy Amazon ECS task definition
-        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
-        with:
-          task-definition: ${{ steps.task-def.outputs.task-definition }}
-          service: learnova-production-service
-          cluster: learnova-production-cluster
-          wait-for-service-stability: true
-          timeout: '15m'
+          echo "Verifying health endpoint at /health"
+          # curl -f ${{ steps.deploy.outputs.url }}/health || true

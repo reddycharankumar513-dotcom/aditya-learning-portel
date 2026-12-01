@@ -1,6 +1,16 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { User } from '../types';
 import { authService } from '../services/authService';
+import {
+  auth,
+  googleProvider,
+  signInWithPopup,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signOut,
+  sendPasswordResetEmail,
+  isFirebaseConfigured,
+} from '../config/firebase';
 
 interface AuthContextType {
   user: User | null;
@@ -8,6 +18,7 @@ interface AuthContextType {
   isAdmin: boolean;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  loginWithGoogle: () => Promise<void>;
   register: (data: {
     name: string;
     email: string;
@@ -17,6 +28,8 @@ interface AuthContextType {
     learningInterests: string[];
   }) => Promise<void>;
   logout: () => void;
+  resetPassword: (email: string) => Promise<void>;
+  deleteAccount: () => Promise<void>;
   updateUser: (user: User) => void;
 }
 
@@ -46,9 +59,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const login = async (email: string, password: string) => {
+    // If Firebase is configured, try Firebase Auth first
+    if (isFirebaseConfigured()) {
+      try {
+        const userCred = await signInWithEmailAndPassword(auth, email, password);
+        const idToken = await userCred.user.getIdToken();
+        const res = await authService.firebaseSync(idToken);
+        localStorage.setItem('aditya_auth_token', res.token || idToken);
+        setUser(res.user);
+        return;
+      } catch (fbErr: any) {
+        console.warn('Firebase login failed or falling back to API:', fbErr.message);
+      }
+    }
+
+    // Standard backend login fallback
     const res = await authService.login({ email, password });
     localStorage.setItem('aditya_auth_token', res.token);
     setUser(res.user);
+  };
+
+  const loginWithGoogle = async () => {
+    try {
+      const userCred = await signInWithPopup(auth, googleProvider);
+      const idToken = await userCred.user.getIdToken();
+      const res = await authService.firebaseSync(idToken);
+      localStorage.setItem('aditya_auth_token', res.token || idToken);
+      setUser(res.user);
+    } catch (err: any) {
+      console.error('Google Sign-In Error:', err.message);
+      throw err;
+    }
   };
 
   const register = async (data: {
@@ -59,14 +100,53 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     educationStatus?: string;
     learningInterests: string[];
   }) => {
+    // If Firebase configured, create user in Firebase Auth
+    if (isFirebaseConfigured()) {
+      try {
+        const userCred = await createUserWithEmailAndPassword(auth, data.email, data.password);
+        const idToken = await userCred.user.getIdToken();
+        const res = await authService.firebaseSync(idToken);
+        localStorage.setItem('aditya_auth_token', res.token || idToken);
+        setUser(res.user);
+        return;
+      } catch (fbErr: any) {
+        console.warn('Firebase register fallback to API:', fbErr.message);
+      }
+    }
+
     const res = await authService.register(data);
     localStorage.setItem('aditya_auth_token', res.token);
     setUser(res.user);
   };
 
   const logout = () => {
+    try {
+      signOut(auth);
+    } catch {}
     authService.logout();
     setUser(null);
+  };
+
+  const resetPassword = async (email: string) => {
+    if (isFirebaseConfigured()) {
+      try {
+        await sendPasswordResetEmail(auth, email);
+        return;
+      } catch (fbErr: any) {
+        console.warn('Firebase reset password fallback:', fbErr.message);
+      }
+    }
+    await authService.forgotPassword(email);
+  };
+
+  const deleteAccount = async () => {
+    try {
+      if (auth.currentUser) {
+        await auth.currentUser.delete();
+      }
+    } catch {}
+    await authService.deleteAccount();
+    logout();
   };
 
   const updateUser = (updatedUser: User) => {
@@ -79,8 +159,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     isAdmin: user?.role === 'admin',
     loading,
     login,
+    loginWithGoogle,
     register,
     logout,
+    resetPassword,
+    deleteAccount,
     updateUser,
   };
 

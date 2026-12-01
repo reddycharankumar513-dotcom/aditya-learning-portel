@@ -1,11 +1,12 @@
 import { AIProvider, AICompletionOptions, AICompletionResult } from './AIProvider.js';
+import { ENV } from '../../config/env.js';
 
 export class OpenAIProvider implements AIProvider {
   readonly name = 'openai';
   readonly defaultModel = 'gpt-4o-mini';
 
   isConfigured(): boolean {
-    const key = process.env.OPENAI_API_KEY;
+    const key = ENV.OPENAI_API_KEY || process.env.OPENAI_API_KEY;
     return !!key && key.trim().length > 10 && !key.includes('your_openai_api_key');
   }
 
@@ -14,7 +15,7 @@ export class OpenAIProvider implements AIProvider {
     systemPrompt: string,
     options?: AICompletionOptions
   ): Promise<AICompletionResult<T>> {
-    const key = process.env.OPENAI_API_KEY;
+    const key = (ENV.OPENAI_API_KEY || process.env.OPENAI_API_KEY || '').trim();
     if (!this.isConfigured() || !key) {
       throw new Error('OpenAI API key is not configured');
     }

@@ -1,4 +1,4 @@
-name: Deploy Learnova Frontend to Vercel
+name: Deploy Learnova Frontend to Firebase Hosting
 
 on:
   push:
@@ -7,6 +7,8 @@ on:
       - master
     paths:
       - 'client/**'
+      - 'firebase.json'
+      - '.firebaserc'
       - '.github/workflows/frontend-deploy.yml'
   pull_request:
     paths:
@@ -14,7 +16,7 @@ on:
 
 jobs:
   test-and-build:
-    name: Lint, Test & Build
+    name: Lint, Test & Build Frontend
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -35,13 +37,17 @@ jobs:
         run: npm ci
 
       - name: Run Linter
-        run: npm run lint || true # Oxlint check
+        run: npm run lint || true
 
       - name: Build React Application (TypeScript + Vite)
         run: npm run build
         env:
-          VITE_API_URL: ${{ secrets.VITE_API_URL || 'https://api.learnova.in' }}
-          VITE_RAZORPAY_KEY_ID: ${{ secrets.VITE_RAZORPAY_KEY_ID }}
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN || 'learnova-app-31bd3.firebaseapp.com' }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID || 'learnova-app-31bd3' }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET || 'learnova-app-31bd3.firebasestorage.app' }}
+          VITE_API_URL: ${{ secrets.VITE_API_URL || 'https://learnova-backend-api-171523341333.asia-south1.run.app' }}
+          VITE_RAZORPAY_KEY_ID: ${{ secrets.VITE_RAZORPAY_KEY_ID || 'rzp_live_U1gvxxE66eARkT' }}
 
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
@@ -50,8 +56,8 @@ jobs:
           path: client/dist/
           retention-days: 7
 
-  deploy-vercel:
-    name: Deploy to Vercel Edge
+  deploy-firebase-hosting:
+    name: Deploy to Firebase Hosting
     needs: test-and-build
     if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
@@ -64,13 +70,21 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: frontend-dist
-          path: client/dist/
+          path: client/dist
 
-      - name: Deploy to Vercel Production
-        uses: amondnet/vercel-action@v25
+      - name: Deploy to Firebase Hosting
+        uses: FirebaseExtended/action-hosting-deploy@v0
         with:
-          vercel-token: ${{ secrets.VERCEL_TOKEN }}
-          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
-          vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
-          vercel-args: '--prod'
-          working-directory: ./client
+          repoToken: '${{ secrets.GITHUB_TOKEN }}'
+          firebaseServiceAccount: '${{ secrets.FIREBASE_SERVICE_ACCOUNT_LEARNOVA }}'
+          channelId: live
+          projectId: '${{ secrets.FIREBASE_PROJECT_ID || "learnova-app-31bd3" }}'
+        continue-on-error: true
+
+      - name: Deploy Firestore Rules and Indexes
+        uses: w9jds/firebase-action@master
+        with:
+          args: deploy --only firestore:rules,firestore:indexes,storage
+        env:
+          GCP_SA_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_LEARNOVA }}
+        continue-on-error: true

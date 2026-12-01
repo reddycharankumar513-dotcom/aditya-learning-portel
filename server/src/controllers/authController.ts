@@ -190,3 +190,111 @@ export const resetPassword = async (req: Request, res: Response): Promise<void> 
     res.status(500).json({ message: err.message || 'Error resetting password.' });
   }
 };
+
+export const firebaseSync = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { idToken } = req.body;
+    if (!idToken) {
+      res.status(400).json({ message: 'Firebase ID token is required.' });
+      return;
+    }
+
+    const { FirebaseAuthService } = await import('../services/firebaseAuthService.js');
+    const { FirestoreService } = await import('../services/firestoreService.js');
+    const decoded = await FirebaseAuthService.verifyIdToken(idToken);
+
+    if (!decoded || !decoded.uid) {
+      res.status(401).json({ message: 'Invalid or expired Firebase ID token.' });
+      return;
+    }
+
+    let user: any = null;
+    if (ENV.USE_FIRESTORE) {
+      user = await FirestoreService.getUserByFirebaseUid(decoded.uid);
+      if (!user && decoded.email) {
+        user = await FirestoreService.getUserByEmail(decoded.email);
+      }
+    }
+
+    if (!user) {
+      user = await User.findOne({
+        $or: [
+          { firebaseUid: decoded.uid },
+          ...(decoded.email ? [{ email: decoded.email.toLowerCase() }] : []),
+        ],
+      });
+    }
+
+    if (!user) {
+      const newUserPayload = {
+        name: decoded.name || (decoded.email ? decoded.email.split('@')[0] : 'Learnova User'),
+        email: decoded.email?.toLowerCase() || `${decoded.uid}@firebase.user`,
+        firebaseUid: decoded.uid,
+        role: decoded.role || 'student',
+        adminRole: decoded.adminRole,
+        country: 'India',
+        educationStatus: 'College Student',
+        learningInterests: ['Artificial Intelligence & ML'],
+        skills: [],
+        preferredRoles: [],
+        careerInterests: [],
+        credits: 100,
+        plan: 'FREE',
+        careerReadinessScore: 0,
+      };
+
+      if (ENV.USE_FIRESTORE) {
+        user = await FirestoreService.createUser(newUserPayload);
+      } else {
+        user = await User.create({
+          ...newUserPayload,
+          password: 'firebase_oauth_random_' + crypto.randomBytes(16).toString('hex'),
+        });
+      }
+    } else if (!user.firebaseUid) {
+      user.firebaseUid = decoded.uid;
+      if (user.save) await user.save();
+      else if (ENV.USE_FIRESTORE) await FirestoreService.updateUser(user.id || user._id, { firebaseUid: decoded.uid });
+    }
+
+    const userObj = user.toObject ? user.toObject() : user;
+    delete userObj.password;
+
+    const token = signToken(user);
+    res.json({
+      message: 'Firebase session synchronized successfully.',
+      token,
+      user: userObj,
+    });
+  } catch (err: any) {
+    res.status(500).json({ message: err.message || 'Error syncing Firebase session.' });
+  }
+};
+
+export const deleteAccount = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  if (!req.user) {
+    res.status(401).json({ message: 'Not authenticated.' });
+    return;
+  }
+
+  try {
+    const { FirebaseAuthService } = await import('../services/firebaseAuthService.js');
+    const { FirestoreService } = await import('../services/firestoreService.js');
+
+    if (req.user.firebaseUid) {
+      await FirebaseAuthService.deleteUser(req.user.firebaseUid);
+    }
+
+    if (ENV.USE_FIRESTORE) {
+      await FirestoreService.set('users', req.user.id || req.user._id, { isDeleted: true, deletedAt: new Date() });
+    }
+
+    if (req.user.deleteOne) {
+      await req.user.deleteOne();
+    }
+
+    res.json({ message: 'Account deleted successfully.' });
+  } catch (err: any) {
+    res.status(500).json({ message: err.message || 'Error deleting account.' });
+  }
+};

@@ -44,6 +44,8 @@ export const createApp = (): Express => {
         const allowed = Array.from(new Set([...ENV.ALLOWED_ORIGINS, ENV.CLIENT_URL]));
         const isFreeDomain = 
           origin.endsWith('.vercel.app') ||
+          origin.endsWith('.web.app') ||
+          origin.endsWith('.firebaseapp.com') ||
           origin.endsWith('.onrender.com') ||
           origin.endsWith('.duckdns.org') ||
           origin.endsWith('.up.railway.app') ||
@@ -69,20 +71,30 @@ export const createApp = (): Express => {
   // Global Rate Limiter
   app.use('/api', apiLimiter);
 
-  // Health Check Endpoint
-  app.get('/api/health', (req: Request, res: Response) => {
+  // Health Check Endpoints (Supports both root /health for Cloud Run and /api/health)
+  const healthHandler = (req: Request, res: Response) => {
     res.json({
       status: 'healthy',
       platform: 'LEARNOVA',
       tagline: 'Learn. Build. Prove. Get Hired.',
       timestamp: new Date().toISOString(),
       database: getDbStatus(),
+      cloudProviders: {
+        database: 'Firebase Cloud Firestore & MongoDB Dual Adapter',
+        storage: 'Firebase Cloud Storage',
+        auth: 'Firebase Authentication & JWT',
+        hosting: 'Google Cloud Run',
+      },
       aiEngine: {
         configured: true,
-        model: 'Learnova Multi-Modal Evaluator (Claude 3.5 Sonnet & Pedagogical Rule Engine)',
+        providers: ['Groq Cloud', 'OpenAI', 'Anthropic Claude', 'Learnova Rule Engine'],
+        primary: 'Groq & Claude Multi-Provider AIRouter',
       },
     });
-  });
+  };
+
+  app.get('/health', healthHandler);
+  app.get('/api/health', healthHandler);
 
   // REST API Routes
   app.use('/api/auth', authRoutes);

@@ -9,9 +9,11 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "seed": "tsx src/seeds/seedData.ts",
-    "test": "tsx src/tests/learnova.test.ts && tsx src/tests/admin.test.ts && tsx src/tests/aiIntegration.test.ts && tsx src/tests/razorpayLive.test.ts && tsx src/tests/mobilePayment.test.ts"
+    "migrate:firestore": "tsx src/scripts/migrateMongoToFirestore.ts",
+    "test": "tsx src/tests/learnova.test.ts && tsx src/tests/admin.test.ts && tsx src/tests/aiIntegration.test.ts && tsx src/tests/razorpayLive.test.ts && tsx src/tests/mobilePayment.test.ts && tsx src/tests/firebaseAndMultiAI.test.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "@aws-sdk/client-s3": "^3.1169.0",
     "@aws-sdk/s3-request-presigner": "^3.1169.0",
     "bcryptjs": "^2.4.3",
@@ -19,11 +21,14 @@
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "express-rate-limit": "^7.5.0",
+    "firebase-admin": "^14.5.1",
+    "groq-sdk": "^1.6.0",
     "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.2",
     "mammoth": "^1.13.0",
     "mongoose": "^8.9.2",
     "multer": "^2.5.0",
+    "openai": "^7.65.0",
     "pdf-parse": "^2.4.5",
     "razorpay": "^2.9.8"
   },

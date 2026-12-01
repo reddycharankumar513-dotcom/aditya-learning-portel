@@ -11,6 +11,7 @@ export const AdminAIConfig: React.FC = () => {
   const [usage, setUsage] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [savingWeights, setSavingWeights] = useState(false);
+  const [testResults, setTestResults] = useState<Record<string, { testing?: boolean; latencyMs?: number; error?: string }>>({});
   const [weights, setWeights] = useState({
     technicalKnowledge: 30,
     answerRelevance: 20,
@@ -19,6 +20,22 @@ export const AdminAIConfig: React.FC = () => {
     answerStructure: 10,
     timeManagement: 5,
   });
+
+  const handleTestConnection = async (providerId: string, model: string) => {
+    try {
+      setTestResults((prev) => ({ ...prev, [providerId]: { testing: true } }));
+      const res = await adminService.testAIConnection(providerId, model);
+      setTestResults((prev) => ({
+        ...prev,
+        [providerId]: { testing: false, latencyMs: res.latencyMs },
+      }));
+    } catch (err: any) {
+      setTestResults((prev) => ({
+        ...prev,
+        [providerId]: { testing: false, error: err.message || 'Failed' },
+      }));
+    }
+  };
 
   useEffect(() => {
     loadAIConfig();
@@ -141,11 +158,32 @@ export const AdminAIConfig: React.FC = () => {
                     <p className="text-[10px] text-[#A6B0C8] mt-1">Timeout: {p.timeoutMs / 1000}s</p>
                   </div>
 
-                  <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between text-xs">
-                    <span className="text-[#A6B0C8] text-[11px]">State:</span>
-                    <span className={`font-semibold ${p.isActive ? 'text-[#30D6A0]' : 'text-[#FF647C]'}`}>
-                      {p.isActive ? 'Active' : 'Disabled'}
-                    </span>
+                  <div className="mt-4 pt-3 border-t border-white/5 space-y-2 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#A6B0C8] text-[11px]">State:</span>
+                      <span className={`font-semibold ${p.isActive ? 'text-[#30D6A0]' : 'text-[#FF647C]'}`}>
+                        {p.isActive ? 'Active' : 'Disabled'}
+                      </span>
+                    </div>
+
+                    <button
+                      onClick={() => handleTestConnection(p.id, p.model)}
+                      disabled={testResults[p.id]?.testing}
+                      className="w-full py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-white font-semibold text-[11px] flex items-center justify-center gap-1 transition-all"
+                    >
+                      {testResults[p.id]?.testing ? (
+                        <>
+                          <RefreshCw className="w-3 h-3 animate-spin text-[#8065FF]" />
+                          <span>Testing...</span>
+                        </>
+                      ) : testResults[p.id]?.latencyMs !== undefined ? (
+                        <span className="text-[#30D6A0]">⚡ {testResults[p.id]?.latencyMs}ms Healthy</span>
+                      ) : testResults[p.id]?.error ? (
+                        <span className="text-[#FF647C] truncate">✗ {testResults[p.id]?.error}</span>
+                      ) : (
+                        <span>Test Connectivity</span>
+                      )}
+                    </button>
                   </div>
                 </div>
               ))}

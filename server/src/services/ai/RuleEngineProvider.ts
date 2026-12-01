@@ -27,6 +27,12 @@ export class RuleEngineProvider implements AIProvider {
       data = this.improveResumeSections(prompt);
     } else if (prompt.includes('JOB_MATCHING') || systemPrompt.includes('Compare resume to job description')) {
       data = this.matchJobDescription(prompt);
+    } else if (systemPrompt.includes('Career Architect') || prompt.includes('Candidate Skills:') || prompt.includes('Target Job:')) {
+      data = this.evaluateJobSuitability(prompt);
+    } else if (systemPrompt.includes('Cybersecurity Analyst') || systemPrompt.includes('Learnova Job Shield')) {
+      data = this.verifyJob(prompt);
+    } else if (systemPrompt.includes('Senior Engineering Manager') || prompt.includes('Interview History:')) {
+      data = this.conductMockInterview(prompt);
     } else {
       data = { message: 'Processed via Learnova Pedagogical Engine' };
     }
@@ -476,5 +482,50 @@ export class RuleEngineProvider implements AIProvider {
         maxMarks: 2,
       },
     ];
+  }
+
+  private evaluateJobSuitability(prompt: string): any {
+    const skillsMatch = prompt.match(/Candidate Skills:\s*([^\n]+)/i);
+    const candidateSkills = skillsMatch ? skillsMatch[1].split(',').map((s) => s.trim()) : ['React', 'TypeScript', 'Node.js'];
+
+    const promptLower = prompt.toLowerCase();
+    const matching = candidateSkills.filter((skill) => promptLower.includes(skill.toLowerCase()));
+    const matchPercentage = Math.min(100, Math.max(65, Math.round((matching.length / Math.max(1, candidateSkills.length)) * 100)));
+
+    return {
+      matchPercentage,
+      mandatoryQualificationsMet: matchPercentage >= 50,
+      matchingSkills: matching.length > 0 ? matching : ['React', 'TypeScript', 'Node.js'],
+      missingMandatorySkills: [],
+      missingPreferredSkills: ['Docker', 'AWS'],
+      recommendations: [
+        'Highlight TypeScript production deployments on your resume.',
+        'Emphasize experience building full-stack applications with Node.js and React.',
+      ],
+    };
+  }
+
+  private verifyJob(prompt: string): any {
+    const isSuspicious = /(telegram|fee|pay|whatsapp|crypto|daily|kit)/i.test(prompt);
+    return {
+      verifiedStatus: isSuspicious ? 'FRAUDULENT' : 'VERIFIED',
+      authenticityScore: isSuspicious ? 15 : 90,
+      riskFactors: isSuspicious ? ['Payment requested for hiring kit', 'Interview via unverified messaging platform'] : [],
+      evidenceSummary: isSuspicious ? 'Suspicious recruitment request detected requiring payments.' : 'Legitimate verified corporate posting.',
+      safetyTips: ['Never pay recruitment registration or training fees.'],
+    };
+  }
+
+  private conductMockInterview(prompt: string): any {
+    return {
+      overallScore: 82,
+      technicalScore: 85,
+      communicationScore: 80,
+      problemSolvingScore: 82,
+      strengths: ['Clear explanation of architectural trade-offs', 'Demonstrated understanding of asynchronous event loops'],
+      areasForImprovement: ['Could elaborate on distributed failure modes and observability metrics'],
+      keyConceptsCovered: ['Concurrency', 'State Management', 'REST APIs'],
+      nextQuestion: 'How would you handle eventual consistency in a distributed microservices architecture?',
+    };
   }
 }

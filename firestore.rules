@@ -1,0 +1,153 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        request.auth.token.role == 'admin' || 
+        request.auth.token.adminRole != null
+      );
+    }
+
+    // Default deny-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Users and Profiles
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow update: if isOwner(userId) 
+        // Prevent client-side privilege escalation
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'adminRole', 'credits', 'plan', 'isSuspended'])
+        || isAdmin();
+      allow create: if isAuthenticated() && request.auth.uid == userId
+        && !request.resource.data.keys().hasAny(['adminRole'])
+        && request.resource.data.role in ['student', 'employer'];
+      allow delete: if isAdmin();
+    }
+
+    // Courses and Lessons (Public catalog, admin authoring)
+    match /courses/{courseId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Student Enrollments
+    match /enrollments/{enrollmentId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow write: if isAdmin(); // Controlled via backend API/Admin SDK
+    }
+
+    // Plans and Pricing
+    match /plans/{planId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Payments, Subscriptions, and Transactions
+    match /payments/{paymentId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow write: if false; // Only Server/Admin SDK can record payments
+    }
+
+    match /subscriptions/{subId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow write: if false;
+    }
+
+    match /creditTransactions/{txId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow write: if false;
+    }
+
+    // Skill Assessments (Hide answer keys and hidden test cases from students)
+    match /assessments/{assessmentId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow write: if false; // Questions and evaluations handled securely by server AI engine
+    }
+
+    // Coding Submissions
+    match /codingSubmissions/{submissionId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow write: if false;
+    }
+
+    // Resumes and Resume Analyses (Private to student)
+    match /resumes/{resumeId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow write: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+    }
+
+    match /resumeAnalyses/{analysisId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow write: if false;
+    }
+
+    // AI Mock Interviews
+    match /interviews/{interviewId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow write: if false;
+    }
+
+    // Job Opportunities and Internships
+    match /opportunities/{opportunityId} {
+      allow read: if true;
+      allow create, update: if isAuthenticated() && (request.auth.token.role in ['employer', 'admin']);
+      allow delete: if isAdmin();
+    }
+
+    match /internships/{internshipId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Applications
+    match /applications/{applicationId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    // Notifications
+    match /notifications/{notificationId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || resource.data.broadcast == true);
+      allow write: if isAdmin();
+    }
+
+    // Sensitive AI Config, Audit Logs, and Platform Settings (Strict Admin-Only)
+    match /aiConfig/{docId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /aiUsageLogs/{docId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /adminAuditLogs/{docId} {
+      allow read: if isAdmin();
+      allow write: if false; // Immutable audit trail
+    }
+
+    match /platformSettings/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    match /supportTickets/{ticketId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated();
+      allow update: if isAdmin();
+    }
+  }
+}

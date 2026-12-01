@@ -1,16 +1,34 @@
 import { AIProvider } from './AIProvider.js';
 import { AnthropicProvider } from './AnthropicProvider.js';
+import { ClaudeProvider } from './ClaudeProvider.js';
 import { OpenAIProvider } from './OpenAIProvider.js';
+import { GroqProvider } from './GroqProvider.js';
 import { GeminiProvider } from './GeminiProvider.js';
 import { RuleEngineProvider } from './RuleEngineProvider.js';
 
 export class AIProviderFactory {
   private static providers: Map<string, AIProvider> = new Map<string, AIProvider>([
-    ['anthropic', new AnthropicProvider()],
+    ['groq', new GroqProvider()],
     ['openai', new OpenAIProvider()],
+    ['anthropic', new AnthropicProvider()],
+    ['claude', new ClaudeProvider()],
     ['gemini', new GeminiProvider()],
     ['rule-engine', new RuleEngineProvider()],
   ]);
+
+  /**
+   * Get provider by exact name
+   */
+  static getProvider(name: string): AIProvider | undefined {
+    return this.providers.get(name.toLowerCase());
+  }
+
+  /**
+   * Get all registered providers
+   */
+  static getAllProviders(): Map<string, AIProvider> {
+    return this.providers;
+  }
 
   /**
    * Get the primary configured AI provider
@@ -22,12 +40,15 @@ export class AIProviderFactory {
       if (p.isConfigured()) return p;
     }
 
-    // Auto-discovery order: Anthropic -> OpenAI -> Gemini -> RuleEngine
-    const anthropic = this.providers.get('anthropic')!;
-    if (anthropic.isConfigured()) return anthropic;
+    // Auto-discovery order: Groq -> OpenAI -> Anthropic -> Gemini -> RuleEngine
+    const groq = this.providers.get('groq')!;
+    if (groq.isConfigured()) return groq;
 
     const openai = this.providers.get('openai')!;
     if (openai.isConfigured()) return openai;
+
+    const anthropic = this.providers.get('anthropic')!;
+    if (anthropic.isConfigured()) return anthropic;
 
     const gemini = this.providers.get('gemini')!;
     if (gemini.isConfigured()) return gemini;
@@ -40,7 +61,7 @@ export class AIProviderFactory {
    */
   static getFallbackProviders(excludeName: string): AIProvider[] {
     const list: AIProvider[] = [];
-    const order = ['anthropic', 'openai', 'gemini', 'rule-engine'];
+    const order = ['groq', 'openai', 'anthropic', 'gemini', 'rule-engine'];
 
     for (const name of order) {
       if (name === excludeName) continue;

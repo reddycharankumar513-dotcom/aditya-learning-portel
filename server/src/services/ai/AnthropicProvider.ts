@@ -2,7 +2,7 @@ import { AIProvider, AICompletionOptions, AICompletionResult } from './AIProvide
 import { ENV } from '../../config/env.js';
 
 export class AnthropicProvider implements AIProvider {
-  readonly name = 'anthropic';
+  readonly name: string = 'anthropic';
   readonly defaultModel = 'claude-3-5-sonnet-20241022';
 
   isConfigured(): boolean {

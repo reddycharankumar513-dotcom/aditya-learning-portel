@@ -134,7 +134,35 @@ export const adminPlanController = {
    */
   async createPlan(req: AuthenticatedRequest, res: Response) {
     try {
-      const plan = await Plan.create(req.body);
+      const payload = { ...req.body };
+
+      // Ensure features is clean array
+      if (typeof payload.features === 'string') {
+        payload.features = payload.features.split(/[\n,]/).map((s: string) => s.trim()).filter(Boolean);
+      } else if (!Array.isArray(payload.features)) {
+        payload.features = ['AI Mock Interviews', 'Standard Resume Scan'];
+      }
+
+      // Auto-generate code if missing or uppercase it
+      if (!payload.code) {
+        payload.code = (payload.name || 'CUSTOM').toUpperCase().replace(/[^A-Z0-9]/g, '_');
+      } else {
+        payload.code = payload.code.toUpperCase().trim();
+      }
+
+      // Check for code conflict
+      const existing = await Plan.findOne({ code: payload.code });
+      if (existing) {
+        payload.code = `${payload.code}_${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+      }
+
+      const plan = await Plan.create(payload);
+
+      // Dual-sync to Firestore
+      try {
+        const { FirestoreService } = await import('../services/firestoreService.js');
+        await FirestoreService.set('plans', plan._id.toString(), plan.toObject());
+      } catch {}
 
       await auditLogService.log({
         adminId: req.user?._id,

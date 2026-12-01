@@ -33,6 +33,14 @@ export const authService = {
     return api.post<{ message: string }>('/api/auth/reset-password', { token, newPassword });
   },
 
+  async firebaseSync(idToken: string): Promise<AuthResponse> {
+    return api.post<AuthResponse>('/api/auth/firebase-sync', { idToken });
+  },
+
+  async deleteAccount(): Promise<{ message: string }> {
+    return api.delete<{ message: string }>('/api/auth/account');
+  },
+
   logout(): void {
     localStorage.removeItem('aditya_auth_token');
   },

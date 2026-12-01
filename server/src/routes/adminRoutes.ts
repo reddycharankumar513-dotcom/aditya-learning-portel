@@ -71,6 +71,8 @@ router.post('/refunds', requireAdminPermission('refunds.create'), adminPaymentCo
 // 6. AI Command Center & Prompts
 // -------------------------------------------------------------
 router.get('/ai/config', requireAdminPermission('ai.configure'), adminAIController.getAIConfig);
+router.get('/ai/models', requireAdminPermission('ai.configure'), adminAIController.getAvailableModels);
+router.post('/ai/test-connection', requireAdminPermission('ai.configure'), adminAIController.testConnection);
 router.put('/ai/providers', requireAdminPermission('ai.configure'), adminAIController.updateAIProviders);
 router.put('/ai/scoring-weights', requireAdminPermission('ai.configure'), adminAIController.updateScoringWeights);
 router.put('/ai/features', requireAdminPermission('ai.configure'), adminAIController.updateAIFeatures);

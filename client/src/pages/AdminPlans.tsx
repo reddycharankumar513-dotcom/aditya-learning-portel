@@ -341,6 +341,17 @@ export const AdminPlans: React.FC = () => {
                 />
               </div>
 
+              <div>
+                <label className="text-[#A6B0C8] block mb-1">Plan Features (comma or line separated)</label>
+                <textarea
+                  rows={2}
+                  value={Array.isArray(editPlan.features) ? editPlan.features.join(', ') : (editPlan.features || '')}
+                  onChange={(e) => setEditPlan({ ...editPlan, features: e.target.value.split(/[\n,]/).map((s) => s.trim()).filter(Boolean) as any })}
+                  placeholder="e.g. 50 Monthly Credits, Video Mock Interviews, Coding Sandbox"
+                  className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-white"
+                />
+              </div>
+
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="text-[#A6B0C8] block mb-1">Monthly Price (INR ₹)</label>

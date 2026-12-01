@@ -38,6 +38,7 @@ export interface IUser extends Document {
   readinessBreakdown: IReadinessBreakdown;
   credits: number;
   plan: 'FREE' | 'STARTER' | 'PRO' | 'PREMIUM';
+  firebaseUid?: string;
   adminRole?: 'super_admin' | 'finance_admin' | 'content_admin' | 'support_admin';
   permissions?: string[];
   isSuspended?: boolean;
@@ -64,6 +65,11 @@ const UserSchema = new Schema<IUser>(
       lowercase: true,
       trim: true,
       match: [/\S+@\S+\.\S+/, 'Please provide a valid email'],
+    },
+    firebaseUid: {
+      type: String,
+      sparse: true,
+      index: true,
     },
     password: {
       type: String,

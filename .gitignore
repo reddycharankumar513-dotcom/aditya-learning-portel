@@ -8,15 +8,25 @@ yarn-error.log*
 dist/
 build/
 .tsbuildinfo
+.firebase/
 *.apk
 *.aab
+logs/
+server/logs/
+uploads/
+server/uploads/
 
 # Environment Variables & Secrets
 .env
 .env.local
 .env.development.local
 .env.test.local
+.env.production
 .env.production.local
+*serviceAccount*.json
+serviceAccountKey.json
+*.pem
+*.key
 
 # Operating System Files
 .DS_Store

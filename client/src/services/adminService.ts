@@ -277,6 +277,12 @@ export const adminService = {
   async getAIUsage(): Promise<{ success: boolean; usage: any }> {
     return api.get('/api/admin/ai/usage');
   },
+  async getAIModels(): Promise<{ success: boolean; models: any[] }> {
+    return api.get('/api/admin/ai/models');
+  },
+  async testAIConnection(provider: string, model?: string): Promise<{ success: boolean; message: string; latencyMs: number; provider: string; model: string; tokensUsed: number }> {
+    return api.post('/api/admin/ai/test-connection', { provider, model });
+  },
 
   // 8. Courses & Opportunities
   async getCourses(): Promise<{ success: boolean; courses: Course[] }> {
