@@ -93,8 +93,8 @@ router.get('/jobs', requireAdminPermission('jobs.read'), adminContentController.
 router.post('/jobs', requireAdminPermission('jobs.publish'), adminContentController.createOpportunity);
 router.patch('/jobs/:id/status', requireAdminPermission('jobs.update'), adminContentController.updateOpportunityStatus);
 router.get('/applications', requireAdminPermission('jobs.read'), adminContentController.getApplications);
-router.get('/inquiries', getAdminInquiries);
-router.patch('/inquiries/:id', updateAdminInquiryStatus);
+router.get('/inquiries', requireAdminPermission('support.read'), getAdminInquiries);
+router.patch('/inquiries/:id', requireAdminPermission('support.reply'), updateAdminInquiryStatus);
 
 // -------------------------------------------------------------
 // 9. Website Content (CMS) & Platform Settings

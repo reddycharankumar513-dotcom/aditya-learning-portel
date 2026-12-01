@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { requireAuth } from '../middleware/authMiddleware.js';
+import { requireRole } from '../middleware/roleMiddleware.js';
 import {
   getEmployerProfile,
   updateEmployerProfile,
@@ -13,7 +14,7 @@ import {
 
 const router = Router();
 
-router.use(requireAuth);
+router.use(requireAuth, requireRole('employer', 'admin'));
 
 router.get('/profile', getEmployerProfile);
 router.put('/profile', updateEmployerProfile);
