@@ -1,70 +1,87 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { Navbar } from './components/common/Navbar';
 import { Footer } from './components/common/Footer';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
-
-// Public Pages
 import { Home } from './pages/Home';
-import { About } from './pages/About';
-import { Programs } from './pages/Programs';
-import { Courses } from './pages/Courses';
-import { CourseDetail } from './pages/CourseDetail';
-import { AITutor } from './pages/AITutor';
-import { Internships } from './pages/Internships';
-import { Careers } from './pages/Careers';
-import { Contact } from './pages/Contact';
-import { Login } from './pages/Login';
-import { Register } from './pages/Register';
-import { ForgotPassword } from './pages/ForgotPassword';
-import { ResetPassword } from './pages/ResetPassword';
-import { Pricing } from './pages/Pricing';
-import { PrivacyPolicy } from './pages/PrivacyPolicy';
-import { TermsConditions } from './pages/TermsConditions';
-import { NotFound } from './pages/NotFound';
+
+const lazyPage = <T extends Record<string, any>, K extends keyof T>(
+  loader: () => Promise<T>,
+  exportName: K
+) =>
+  lazy(() =>
+    loader().then((mod) => ({ default: mod[exportName] as React.ComponentType<any> }))
+  );
+
+// Public Pages (Route-level code splitting)
+const About = lazyPage(() => import('./pages/About'), 'About');
+const Programs = lazyPage(() => import('./pages/Programs'), 'Programs');
+const Courses = lazyPage(() => import('./pages/Courses'), 'Courses');
+const CourseDetail = lazyPage(() => import('./pages/CourseDetail'), 'CourseDetail');
+const AITutor = lazyPage(() => import('./pages/AITutor'), 'AITutor');
+const Internships = lazyPage(() => import('./pages/Internships'), 'Internships');
+const Careers = lazyPage(() => import('./pages/Careers'), 'Careers');
+const Contact = lazyPage(() => import('./pages/Contact'), 'Contact');
+const Login = lazyPage(() => import('./pages/Login'), 'Login');
+const Register = lazyPage(() => import('./pages/Register'), 'Register');
+const ForgotPassword = lazyPage(() => import('./pages/ForgotPassword'), 'ForgotPassword');
+const ResetPassword = lazyPage(() => import('./pages/ResetPassword'), 'ResetPassword');
+const Pricing = lazyPage(() => import('./pages/Pricing'), 'Pricing');
+const PrivacyPolicy = lazyPage(() => import('./pages/PrivacyPolicy'), 'PrivacyPolicy');
+const TermsConditions = lazyPage(() => import('./pages/TermsConditions'), 'TermsConditions');
+const NotFound = lazyPage(() => import('./pages/NotFound'), 'NotFound');
 
 // LEARNOVA Student Experience
-import { Dashboard } from './pages/Dashboard';
-import { StudentProfile } from './pages/StudentProfile';
-import { CareerAssessment } from './pages/CareerAssessment';
-import { InterviewList } from './pages/InterviewList';
-import { InterviewNew } from './pages/InterviewNew';
-import { InterviewSession } from './pages/InterviewSession';
-import { InterviewReport } from './pages/InterviewReport';
-import { ResumeAnalyzer } from './pages/ResumeAnalyzer';
-import { PersonalizedRoadmap } from './pages/PersonalizedRoadmap';
-import { CodingSandbox } from './pages/CodingSandbox';
-import { ProjectMentor } from './pages/ProjectMentor';
-import { CareerAnalytics } from './pages/CareerAnalytics';
-import { CareerHub } from './pages/CareerHub';
-import { ApplicationTracker } from './pages/ApplicationTracker';
-import { StudentPortfolio } from './pages/StudentPortfolio';
+const Dashboard = lazyPage(() => import('./pages/Dashboard'), 'Dashboard');
+const StudentProfile = lazyPage(() => import('./pages/StudentProfile'), 'StudentProfile');
+const CareerAssessment = lazyPage(() => import('./pages/CareerAssessment'), 'CareerAssessment');
+const InterviewList = lazyPage(() => import('./pages/InterviewList'), 'InterviewList');
+const InterviewNew = lazyPage(() => import('./pages/InterviewNew'), 'InterviewNew');
+const InterviewSession = lazyPage(() => import('./pages/InterviewSession'), 'InterviewSession');
+const InterviewReport = lazyPage(() => import('./pages/InterviewReport'), 'InterviewReport');
+const ResumeAnalyzer = lazyPage(() => import('./pages/ResumeAnalyzer'), 'ResumeAnalyzer');
+const PersonalizedRoadmap = lazyPage(() => import('./pages/PersonalizedRoadmap'), 'PersonalizedRoadmap');
+const CodingSandbox = lazyPage(() => import('./pages/CodingSandbox'), 'CodingSandbox');
+const ProjectMentor = lazyPage(() => import('./pages/ProjectMentor'), 'ProjectMentor');
+const CareerAnalytics = lazyPage(() => import('./pages/CareerAnalytics'), 'CareerAnalytics');
+const CareerHub = lazyPage(() => import('./pages/CareerHub'), 'CareerHub');
+const ApplicationTracker = lazyPage(() => import('./pages/ApplicationTracker'), 'ApplicationTracker');
+const StudentPortfolio = lazyPage(() => import('./pages/StudentPortfolio'), 'StudentPortfolio');
 
 // LEARNOVA Employer Suite
-import { EmployerDashboard } from './pages/EmployerDashboard';
-import { EmployerJobs } from './pages/EmployerJobs';
-import { TalentDiscovery } from './pages/TalentDiscovery';
-import { EmployerPipeline } from './pages/EmployerPipeline';
+const EmployerDashboard = lazyPage(() => import('./pages/EmployerDashboard'), 'EmployerDashboard');
+const EmployerJobs = lazyPage(() => import('./pages/EmployerJobs'), 'EmployerJobs');
+const TalentDiscovery = lazyPage(() => import('./pages/TalentDiscovery'), 'TalentDiscovery');
+const EmployerPipeline = lazyPage(() => import('./pages/EmployerPipeline'), 'EmployerPipeline');
 
 // Preserved Existing Student Course Pages
-import { MyCourses } from './pages/MyCourses';
-import { LearningPath } from './pages/LearningPath';
+const MyCourses = lazyPage(() => import('./pages/MyCourses'), 'MyCourses');
+const LearningPath = lazyPage(() => import('./pages/LearningPath'), 'LearningPath');
 
 // Admin Portal Pages
-import { AdminDashboard } from './pages/AdminDashboard';
-import { AdminCourses } from './pages/AdminCourses';
-import { AdminInternships } from './pages/AdminInternships';
-import { AdminUsers } from './pages/AdminUsers';
-import { AdminEmployers } from './pages/AdminEmployers';
-import { AdminPlans } from './pages/AdminPlans';
-import { AdminPayments } from './pages/AdminPayments';
-import { AdminAIConfig } from './pages/AdminAIConfig';
-import { AdminContent } from './pages/AdminContent';
-import { AdminNotifications } from './pages/AdminNotifications';
-import { AdminSupport } from './pages/AdminSupport';
-import { AdminAuditLogs } from './pages/AdminAuditLogs';
-import { AdminSettings } from './pages/AdminSettings';
+const AdminDashboard = lazyPage(() => import('./pages/AdminDashboard'), 'AdminDashboard');
+const AdminCourses = lazyPage(() => import('./pages/AdminCourses'), 'AdminCourses');
+const AdminInternships = lazyPage(() => import('./pages/AdminInternships'), 'AdminInternships');
+const AdminUsers = lazyPage(() => import('./pages/AdminUsers'), 'AdminUsers');
+const AdminEmployers = lazyPage(() => import('./pages/AdminEmployers'), 'AdminEmployers');
+const AdminPlans = lazyPage(() => import('./pages/AdminPlans'), 'AdminPlans');
+const AdminPayments = lazyPage(() => import('./pages/AdminPayments'), 'AdminPayments');
+const AdminAIConfig = lazyPage(() => import('./pages/AdminAIConfig'), 'AdminAIConfig');
+const AdminContent = lazyPage(() => import('./pages/AdminContent'), 'AdminContent');
+const AdminNotifications = lazyPage(() => import('./pages/AdminNotifications'), 'AdminNotifications');
+const AdminSupport = lazyPage(() => import('./pages/AdminSupport'), 'AdminSupport');
+const AdminAuditLogs = lazyPage(() => import('./pages/AdminAuditLogs'), 'AdminAuditLogs');
+const AdminSettings = lazyPage(() => import('./pages/AdminSettings'), 'AdminSettings');
+
+const PageLoader = () => (
+  <div className="min-h-[60vh] flex items-center justify-center" role="status" aria-live="polite">
+    <div className="flex flex-col items-center gap-3">
+      <div className="w-9 h-9 rounded-full border-2 border-[#8065FF] border-t-transparent animate-spin" />
+      <span className="text-xs text-[#A6B0C8] tracking-wide">Loading workspace...</span>
+    </div>
+  </div>
+);
 
 // Scroll to top helper on navigation
 const ScrollToTop = () => {
@@ -97,7 +114,8 @@ export function App() {
       <AuthProvider>
         <ScrollToTop />
         <AppLayout>
-          <Routes>
+          <Suspense fallback={<PageLoader />}>
+            <Routes>
             {/* 1. Public Core Pages */}
             <Route path="/" element={<Home />} />
             <Route path="/about" element={<About />} />
@@ -625,7 +643,8 @@ export function App() {
 
             {/* 6. Catch-All 404 Route */}
             <Route path="*" element={<NotFound />} />
-          </Routes>
+            </Routes>
+          </Suspense>
         </AppLayout>
       </AuthProvider>
     </BrowserRouter>
