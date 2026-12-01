@@ -38,18 +38,21 @@ LEARNOVA is an AI Career Intelligence Platform with a 3D UI/UX that connects lea
   - Razorpay order creation and HMAC-SHA256 cryptographic signature verification.
   - Credit consumption ledger and entitlement checks.
 - **Automated Test Suite:**
-  - 7 comprehensive automated test suites covering question generation, rubric algorithms, ATS analysis, entitlement matrix, cryptographic HMAC signature verification, candidate privacy consent, and pipeline state transitions.
+  - 7 backend automated test suites covering question generation, rubric algorithms, ATS analysis, entitlement matrix, cryptographic HMAC signature verification, candidate privacy consent, RBAC/IDOR security guards, mobile POS validation, and Firebase/multi-provider AI routing.
+  - Client utility unit test suite + `oxlint` and TypeScript verification.
 
 ---
 
 ## 🚀 Technology Stack
 
-- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS, Three.js, React Three Fiber, Drei, Lucide React, React Router v7.
-- **Backend:** Node.js, Express.js, TypeScript, Mongoose.
-- **Database:** MongoDB Atlas / Local MongoDB.
-- **Payment Gateway:** Razorpay (with HMAC-SHA256 signature verification).
-- **AI Orchestration:** Google Gemini / Anthropic Claude with deterministic rule-engine fallbacks.
-- **Security:** Helmet headers, CORS origin protection, JWT authentication, rate limiting, and RBAC guards.
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS, Three.js, React Three Fiber, Drei, Lucide React, React Router v7, Firebase Web SDK.
+- **Backend:** Node.js, Express.js, TypeScript, Firebase Admin SDK, Mongoose (dual Firestore / MongoDB adapter).
+- **Database & Storage:** Firebase Cloud Firestore (with controlled MongoDB migration tooling) & Firebase Cloud Storage.
+- **Authentication:** Firebase Authentication (ID token verification, custom claims) + JWT session compatibility.
+- **Payment Gateway:** Razorpay (with HMAC-SHA256 signature verification & Learnova Pay mobile POS support).
+- **AI Orchestration:** Multi-provider `AIRouter` supporting Groq (`llama-3.3-70b-versatile`), OpenAI (`gpt-4o`, `gpt-4o-mini`), Anthropic Claude (`claude-3-5-sonnet-20241022`), Google Gemini, and deterministic offline pedagogical fallbacks.
+- **Cloud & CI/CD:** Firebase Hosting, Google Cloud Run (`Dockerfile`), Google Cloud Tasks, Google Cloud Secret Manager, and GitHub Actions.
+- **Security:** Helmet headers, CORS origin whitelist, `trust proxy`, rate limiting (`apiLimiter`, `authLimiter`, `aiLimiter`), ReDoS regex escaping, RBAC guards, and `oxlint` checks.
 
 ---
 
@@ -104,28 +107,38 @@ For ease of evaluation, the database includes pre-seeded demo accounts:
 
 ---
 
-## 🛠️ Technology Stack
+## 🛠️ Repository Structure
 
-```
-aditya-platform/
+```text
+aditya-learning-portel-main/
+├── .github/workflows/          # CI quality gate, Firebase Hosting, Cloud Run & Mobile APK workflows
 ├── client/                     # Frontend (React 19 + TypeScript + Vite)
 │   ├── src/
-│   │   ├── components/         # Reusable UI (Navbar, Footer, Hero, CourseCard, AITutorChat, etc.)
-│   │   ├── context/            # AuthContext (JWT management & session state)
-│   │   ├── pages/              # 23 full platform views
-│   │   ├── services/           # Typed API clients (Auth, Course, AI, Enrollment, Admin)
-│   │   └── types/              # TypeScript interface definitions
-│   └── tailwind.config.js      # ADITYA custom brand design tokens
-└── server/                     # Backend (Node.js + Express + TypeScript)
-    ├── src/
-    │   ├── config/             # Database connection & environment parsing
-    │   ├── controllers/        # REST route controllers
-    │   ├── middleware/         # JWT verification, Role checks, Rate limiting, Error handler
-    │   ├── models/             # Mongoose schemas (User, Course, Enrollment, AIConversation, etc.)
-    │   ├── routes/             # Express API endpoint groups
-    │   ├── seeds/              # Initial curriculum & demo accounts seeder
-    │   └── services/           # Claude API integration & rule-based recommendations
-    └── dist/                   # Compiled production server bundle
+│   │   ├── components/         # Reusable UI (Navbar, Footer, ErrorBoundary, 3D Orb, AITutorChat, etc.)
+│   │   ├── config/             # Firebase Web SDK setup
+│   │   ├── context/            # AuthContext (Firebase + JWT session management)
+│   │   ├── pages/              # Lazy-loaded platform views (Student, Employer, Admin, Public)
+│   │   ├── services/           # Typed API clients
+│   │   └── utils/              # Client form/file validators + unit tests
+│   └── tailwind.config.js      # LEARNOVA design tokens
+├── mobile/                     # Learnova Pay Flutter Android POS application
+├── server/                     # Backend (Node.js + Express + TypeScript)
+│   ├── src/
+│   │   ├── config/             # Environment config, DB adapter, Firebase Admin initialization
+│   │   ├── controllers/        # REST route controllers
+│   │   ├── middleware/         # Auth (Firebase/JWT), RBAC role & permission checks, Rate limiters
+│   │   ├── models/             # Mongoose schemas & data models
+│   │   ├── routes/             # Express API endpoint routers
+│   │   ├── scripts/            # MongoDB -> Cloud Firestore migration pipeline
+│   │   ├── services/           # Multi-provider AI router, Firebase, Razorpay, Cloud Tasks, Secrets
+│   │   ├── tests/              # 7 automated test suites
+│   │   └── utils/              # Shared auth ID, JWT, regex escaping, pagination & sanitization helpers
+│   └── dist/                   # Compiled production server bundle
+├── Dockerfile                  # Production multi-stage Cloud Run container build
+├── firebase.json               # Firebase Hosting, Firestore & Storage configuration
+├── firestore.rules             # Deny-by-default Firestore Security Rules
+├── firestore.indexes.json      # Composite query indexes
+└── storage.rules               # Firebase Cloud Storage security rules
 ```
 
 ---
@@ -232,19 +245,30 @@ npm run dev
 # Vite will serve the UI on http://localhost:5173
 ```
 
-### Method 2: Production Build & Run
+### Method 2: Production Build & Automated Verification
 ```bash
-# Build client
-cd client
-npm run build
+# Run all client and server tests
+npm test
 
-# Build server
-cd ../server
-npm run build
+# Typecheck both client and server
+npm run typecheck
 
-# Start production server
-npm start
+# Lint frontend code
+npm run lint
+
+# Build client & server bundles
+npm run build:all
 ```
+
+### Method 3: Cloud Deployment (Firebase Hosting & Google Cloud Run)
+```bash
+# Deploy frontend, Firestore rules, and composite indexes
+firebase deploy --only hosting,firestore:rules,firestore:indexes --project learnova-app-31bd3
+
+# Preview MongoDB -> Firestore migration safely
+npm --prefix server run migrate:firestore -- --dry-run
+```
+See `.env.example` for all supported Firebase, AI provider (`OPENAI_API_KEY`, `GROQ_API_KEY`, `ANTHROPIC_API_KEY`), and Razorpay environment variables.
 
 ---
 
