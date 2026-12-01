@@ -68,20 +68,26 @@ export const updateEmployerProfile = async (req: Request, res: Response): Promis
 
 export const getEmployerDashboard = async (req: Request, res: Response): Promise<void> => {
   try {
-    const userId = getAuthUserId(req);
-
-    const [activeJobsCount, totalApplications, recentApplications] = await Promise.all([
+    const [activeJobsCount, totalApplications, recentApplications, statusBuckets] = await Promise.all([
       Opportunity.countDocuments(),
       CareerApplication.countDocuments(),
-      CareerApplication.find().populate('opportunity user', 'title company name email careerReadinessScore skills').sort({ updatedAt: -1 }).limit(6),
+      CareerApplication.find()
+        .populate('opportunity user', 'title company name careerReadinessScore skills')
+        .sort({ updatedAt: -1 })
+        .limit(6)
+        .lean(),
+      CareerApplication.aggregate([
+        { $group: { _id: '$status', count: { $sum: 1 } } },
+      ]),
     ]);
 
+    const statusMap = new Map<string, number>(statusBuckets.map((b: any) => [b._id, b.count]));
     const pipelineCounts = {
-      newApplicant: await CareerApplication.countDocuments({ status: 'applied' }),
-      underReview: await CareerApplication.countDocuments({ status: 'assessment' }),
-      interviewScheduled: await CareerApplication.countDocuments({ status: 'interview' }),
-      shortlisted: await CareerApplication.countDocuments({ status: 'shortlisted' }),
-      hired: await CareerApplication.countDocuments({ status: 'offered' }),
+      newApplicant: statusMap.get('applied') || 0,
+      underReview: statusMap.get('assessment') || 0,
+      interviewScheduled: statusMap.get('interview') || 0,
+      shortlisted: statusMap.get('shortlisted') || 0,
+      hired: statusMap.get('offered') || 0,
     };
 
     res.json({
@@ -205,8 +211,10 @@ export const getRecruitmentPipeline = async (req: Request, res: Response): Promi
   try {
     const applications = await CareerApplication.find()
       .populate('opportunity', 'title company category workMode')
-      .populate('user', 'name email college degree graduationYear skills careerReadinessScore')
-      .sort({ updatedAt: -1 });
+      .populate('user', 'name college degree graduationYear skills careerReadinessScore')
+      .sort({ updatedAt: -1 })
+      .limit(100)
+      .lean();
 
     res.json({
       success: true,

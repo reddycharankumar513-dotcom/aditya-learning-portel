@@ -71,41 +71,42 @@ export const getOpportunities = async (req: Request, res: Response): Promise<voi
     const query: any = {};
     if (category && category !== 'All') query.category = category;
     if (workMode && workMode !== 'All') query.workMode = workMode;
-    if (search) {
+    if (search && typeof search === 'string' && search.trim()) {
+      const safeSearch = escapeRegex(search.trim());
       query.$or = [
-        { title: { $regex: search, $options: 'i' } },
-        { company: { $regex: search, $options: 'i' } },
-        { requiredSkills: { $in: [new RegExp(search as string, 'i')] } },
+        { title: { $regex: safeSearch, $options: 'i' } },
+        { company: { $regex: safeSearch, $options: 'i' } },
+        { requiredSkills: { $in: [new RegExp(safeSearch, 'i')] } },
       ];
     }
 
-    const opportunities = await Opportunity.find(query).sort({ createdAt: -1 });
+    const opportunities = await Opportunity.find(query).sort({ createdAt: -1 }).limit(100).lean();
 
     // Compute explainable match percentage against user's skills
     let userSkills: string[] = ['JavaScript / TypeScript', 'React', 'Node.js & Express', 'Python'];
     if (userId) {
-      const user = await User.findById(userId);
+      const user = await User.findById(userId).select('skills').lean();
       if (user?.skills) {
         userSkills = user.skills.map((s) => s.name);
       }
     }
 
     const matchedOpportunities = opportunities.map((opp) => {
-      const matched = opp.requiredSkills.filter((reqSkill) =>
+      const reqSkills = opp.requiredSkills || [];
+      const matched = reqSkills.filter((reqSkill) =>
         userSkills.some((us) => us.toLowerCase().includes(reqSkill.toLowerCase()) || reqSkill.toLowerCase().includes(us.toLowerCase()))
       );
 
-      const matchScore = Math.min(
-        98,
-        Math.max(50, Math.round((matched.length / opp.requiredSkills.length) * 100))
-      );
+      const matchScore = reqSkills.length > 0
+        ? Math.min(98, Math.max(50, Math.round((matched.length / reqSkills.length) * 100)))
+        : 75;
 
       const matchReason = matched.length > 0
         ? `Strong alignment on ${matched.slice(0, 3).join(', ')}.`
         : 'Foundational programming prerequisites satisfied.';
 
       return {
-        ...opp.toObject(),
+        ...opp,
         matchScore,
         matchReason,
       };

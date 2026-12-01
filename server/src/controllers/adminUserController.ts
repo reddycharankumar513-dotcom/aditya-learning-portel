@@ -8,6 +8,7 @@ import { Opportunity } from '../models/Opportunity.js';
 import { CreditTransaction } from '../models/CreditTransaction.js';
 import { Payment } from '../models/Payment.js';
 import { auditLogService } from '../services/auditLogService.js';
+import { escapeRegex, parsePagination } from '../utils/requestHelpers.js';
 
 export const adminUserController = {
   /**
@@ -28,11 +29,12 @@ export const adminUserController = {
 
       const query: any = { role: 'student' };
 
-      if (search) {
+      if (search && typeof search === 'string' && search.trim()) {
+        const safeSearch = escapeRegex(search.trim());
         query.$or = [
-          { name: { $regex: search, $options: 'i' } },
-          { email: { $regex: search, $options: 'i' } },
-          { college: { $regex: search, $options: 'i' } },
+          { name: { $regex: safeSearch, $options: 'i' } },
+          { email: { $regex: safeSearch, $options: 'i' } },
+          { college: { $regex: safeSearch, $options: 'i' } },
         ];
       }
 
@@ -46,16 +48,15 @@ export const adminUserController = {
         query.isSuspended = false;
       }
 
-      const pageNum = parseInt(page as string, 10) || 1;
-      const limitNum = parseInt(limit as string, 10) || 15;
-      const skip = (pageNum - 1) * limitNum;
+      const { page: pageNum, limit: limitNum, skip } = parsePagination(req.query, { limit: 15, maxLimit: 100 });
 
       const [students, total] = await Promise.all([
         User.find(query)
           .select('-password -resetPasswordToken -resetPasswordExpire')
           .sort({ [sortBy as string]: sortOrder === 'desc' ? -1 : 1 })
           .skip(skip)
-          .limit(limitNum),
+          .limit(limitNum)
+          .lean(),
         User.countDocuments(query),
       ]);
 

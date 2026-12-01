@@ -32,6 +32,9 @@ import { handleWebhook } from './controllers/paymentController.js';
 export const createApp = (): Express => {
   const app = express();
 
+  // Trust reverse proxy headers (Cloud Run / load balancers) for accurate rate-limiting IPs
+  app.set('trust proxy', 1);
+
   // Security Headers
   app.use(helmet());
 
