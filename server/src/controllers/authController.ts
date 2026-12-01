@@ -3,28 +3,43 @@ import crypto from 'crypto';
 import { User, IUser } from '../models/User.js';
 import { ENV } from '../config/env.js';
 import { AuthenticatedRequest } from '../middleware/authMiddleware.js';
-import { signUserToken } from '../utils/requestHelpers.js';
+import { signUserToken, sanitizeUser } from '../utils/requestHelpers.js';
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MIN_PASSWORD_LENGTH = 6;
 
 const signToken = (user: IUser): string => signUserToken(user);
 
 export const register = async (req: Request, res: Response): Promise<void> => {
   try {
     const { name, email, password, country, educationStatus, learningInterests } = req.body;
+    const cleanName = typeof name === 'string' ? name.trim() : '';
+    const cleanEmail = typeof email === 'string' ? email.toLowerCase().trim() : '';
 
-    if (!name || !email || !password) {
+    if (!cleanName || !cleanEmail || typeof password !== 'string') {
       res.status(400).json({ message: 'Name, email, and password are required fields.' });
       return;
     }
 
-    const existingUser = await User.findOne({ email: email.toLowerCase().trim() });
+    if (!EMAIL_REGEX.test(cleanEmail)) {
+      res.status(400).json({ message: 'Please provide a valid email address.' });
+      return;
+    }
+
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      res.status(400).json({ message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters long.` });
+      return;
+    }
+
+    const existingUser = await User.findOne({ email: cleanEmail });
     if (existingUser) {
       res.status(409).json({ message: 'An account with this email address already exists.' });
       return;
     }
 
     const newUser = await User.create({
-      name,
-      email: email.toLowerCase().trim(),
+      name: cleanName,
+      email: cleanEmail,
       password,
       country: country || 'India',
       educationStatus: educationStatus || 'College Student',
@@ -36,14 +51,10 @@ export const register = async (req: Request, res: Response): Promise<void> => {
 
     const token = signToken(newUser);
 
-    // Return user without password
-    const userJson = newUser.toObject();
-    delete (userJson as any).password;
-
     res.status(201).json({
       message: 'Account created successfully.',
       token,
-      user: userJson,
+      user: sanitizeUser(newUser),
     });
   } catch (err: any) {
     res.status(500).json({ message: err.message || 'Server error during registration.' });
@@ -53,33 +64,38 @@ export const register = async (req: Request, res: Response): Promise<void> => {
 export const login = async (req: Request, res: Response): Promise<void> => {
   try {
     const { email, password } = req.body;
+    const cleanEmail = typeof email === 'string' ? email.toLowerCase().trim() : '';
 
-    if (!email || !password) {
+    if (!cleanEmail || typeof password !== 'string' || !password) {
       res.status(400).json({ message: 'Please provide both email and password.' });
       return;
     }
 
-    const user = await User.findOne({ email: email.toLowerCase().trim() }).select('+password');
+    const user = await User.findOne({ email: cleanEmail }).select('+password');
 
-    if (!user) {
-      res.status(401).json({ message: 'Invalid credentials. User not found.' });
+    if (!user || !(await user.comparePassword(password))) {
+      res.status(401).json({ message: 'Invalid email or password.' });
       return;
     }
 
-    const isMatch = await user.comparePassword(password);
-    if (!isMatch) {
-      res.status(401).json({ message: 'Invalid credentials. Password incorrect.' });
+    if (user.isSuspended) {
+      res.status(403).json({
+        message: user.suspensionReason
+          ? `Account suspended: ${user.suspensionReason}`
+          : 'Your account has been suspended. Please contact support.',
+      });
       return;
     }
+
+    user.lastLoginAt = new Date();
+    await user.save({ validateBeforeSave: false });
 
     const token = signToken(user);
-    const userJson = user.toObject();
-    delete (userJson as any).password;
 
     res.json({
       message: 'Logged in successfully.',
       token,
-      user: userJson,
+      user: sanitizeUser(user),
     });
   } catch (err: any) {
     res.status(500).json({ message: err.message || 'Server error during login.' });
@@ -91,7 +107,7 @@ export const getMe = async (req: AuthenticatedRequest, res: Response): Promise<v
     res.status(401).json({ message: 'Not authenticated.' });
     return;
   }
-  res.json({ user: req.user });
+  res.json({ user: sanitizeUser(req.user) });
 };
 
 export const updateProfile = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
@@ -144,9 +160,10 @@ export const forgotPassword = async (req: Request, res: Response): Promise<void>
 
     await user.save({ validateBeforeSave: false });
 
+    const isNonProd = ENV.NODE_ENV === 'development' || ENV.NODE_ENV === 'test';
     res.json({
-      message: 'Password reset token generated. Use this token to set a new password.',
-      resetToken, // Returned for dev testing convenience
+      message: 'If an account exists with this email, password reset instructions have been issued.',
+      ...(isNonProd ? { resetToken } : {}),
     });
   } catch (err: any) {
     res.status(500).json({ message: err.message || 'Error processing reset request.' });
@@ -157,8 +174,13 @@ export const resetPassword = async (req: Request, res: Response): Promise<void> 
   try {
     const { token, newPassword } = req.body;
 
-    if (!token || !newPassword) {
+    if (!token || typeof newPassword !== 'string' || !newPassword) {
       res.status(400).json({ message: 'Reset token and new password are required.' });
+      return;
+    }
+
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      res.status(400).json({ message: `New password must be at least ${MIN_PASSWORD_LENGTH} characters long.` });
       return;
     }
 
@@ -251,14 +273,20 @@ export const firebaseSync = async (req: Request, res: Response): Promise<void> =
       else if (ENV.USE_FIRESTORE) await FirestoreService.updateUser(user.id || user._id, { firebaseUid: decoded.uid });
     }
 
-    const userObj = user.toObject ? user.toObject() : user;
-    delete userObj.password;
+    if (user.isSuspended) {
+      res.status(403).json({
+        message: user.suspensionReason
+          ? `Account suspended: ${user.suspensionReason}`
+          : 'Your account has been suspended. Please contact support.',
+      });
+      return;
+    }
 
     const token = signToken(user);
     res.json({
       message: 'Firebase session synchronized successfully.',
       token,
-      user: userObj,
+      user: sanitizeUser(user),
     });
   } catch (err: any) {
     res.status(500).json({ message: err.message || 'Error syncing Firebase session.' });
