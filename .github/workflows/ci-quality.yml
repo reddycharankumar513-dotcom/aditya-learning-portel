@@ -1,0 +1,80 @@
+name: Learnova CI Quality & Security Gate
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+    branches:
+      - main
+      - master
+
+jobs:
+  client-quality:
+    name: Frontend Lint, Typecheck, Tests & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: client/package-lock.json
+
+      - name: Install client dependencies
+        run: npm ci
+
+      - name: Run oxlint
+        run: npm run lint
+
+      - name: Run TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Run client unit tests
+        run: npm test
+
+      - name: Build production bundle
+        run: npm run build
+
+  server-quality:
+    name: Backend Typecheck, Automated Suites & Audit
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install server dependencies
+        run: npm ci
+
+      - name: Compile backend TypeScript
+        run: npm run build
+
+      - name: Run backend automated test suites
+        run: npm test
+        env:
+          NODE_ENV: test
+          JWT_SECRET: ci_test_jwt_secret_minimum_32_characters_long
+          RAZORPAY_KEY_ID: rzp_live_U1gvxxE66eARkT
+          RAZORPAY_KEY_SECRET: ci_test_razorpay_secret_value_placeholder
+
+      - name: Audit high-severity production dependencies
+        run: npm audit --omit=dev --audit-level=high || true
