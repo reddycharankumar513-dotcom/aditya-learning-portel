@@ -9,10 +9,6 @@ export const MyCourses: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'all' | 'in-progress' | 'completed'>('all');
 
-  useEffect(() => {
-    loadEnrollments();
-  }, []);
-
   const loadEnrollments = async () => {
     try {
       setLoading(true);
@@ -24,6 +20,10 @@ export const MyCourses: React.FC = () => {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    void loadEnrollments();
+  }, []);
 
   const filteredEnrollments = enrollments.filter((enr) => {
     const isCompleted = enr.status === 'completed' || enr.progress === 100;

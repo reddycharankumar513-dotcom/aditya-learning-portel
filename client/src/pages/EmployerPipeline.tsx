@@ -17,10 +17,6 @@ export const EmployerPipeline: React.FC = () => {
   const [pipeline, setPipeline] = useState<PipelineItem[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    loadPipeline();
-  }, []);
-
   const loadPipeline = async () => {
     try {
       setLoading(true);
@@ -32,6 +28,10 @@ export const EmployerPipeline: React.FC = () => {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    void loadPipeline();
+  }, []);
 
   const handleStageChange = async (appId: string, newStatus: string) => {
     try {

@@ -18,10 +18,6 @@ export const ApplicationTracker: React.FC = () => {
   const [applications, setApplications] = useState<ApplicationItem[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    loadApplications();
-  }, []);
-
   const loadApplications = async () => {
     try {
       setLoading(true);
@@ -33,6 +29,10 @@ export const ApplicationTracker: React.FC = () => {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    void loadApplications();
+  }, []);
 
   const handleStageChange = async (appId: string, newStatus: string) => {
     try {

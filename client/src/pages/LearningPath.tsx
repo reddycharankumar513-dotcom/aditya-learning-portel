@@ -13,10 +13,6 @@ export const LearningPath: React.FC = () => {
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    loadEnrollments();
-  }, []);
-
   const loadEnrollments = async () => {
     try {
       setLoading(true);
@@ -28,6 +24,10 @@ export const LearningPath: React.FC = () => {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    void loadEnrollments();
+  }, []);
 
   const stages = [
     {

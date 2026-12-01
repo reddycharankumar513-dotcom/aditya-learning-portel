@@ -2,18 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { interviewService } from '../services/interviewService';
 import { Interview } from '../types';
-import { 
-  Sparkles, Play, Award, Calendar, Clock, 
-  ArrowRight, RefreshCw, CheckCircle2, ChevronRight 
-} from 'lucide-react';
+import { Sparkles, Play, Calendar, Clock, RefreshCw, ChevronRight } from 'lucide-react';
 
 export const InterviewList: React.FC = () => {
   const [interviews, setInterviews] = useState<Interview[]>([]);
   const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    loadInterviews();
-  }, []);
 
   const loadInterviews = async () => {
     try {
@@ -26,6 +19,10 @@ export const InterviewList: React.FC = () => {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    void loadInterviews();
+  }, []);
 
   const avgScore = interviews.length > 0
     ? Math.round(interviews.reduce((acc, curr) => acc + (curr.overallScore || 0), 0) / interviews.length)

@@ -10,10 +10,6 @@ export const PersonalizedRoadmap: React.FC = () => {
   const [roadmap, setRoadmap] = useState<PersonalizedRoadmapData | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    loadRoadmap();
-  }, []);
-
   const loadRoadmap = async () => {
     try {
       setLoading(true);
@@ -25,6 +21,10 @@ export const PersonalizedRoadmap: React.FC = () => {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    void loadRoadmap();
+  }, []);
 
   const handleToggle = async (topicId: string, currentStatus: boolean) => {
     if (!roadmap) return;

@@ -11,10 +11,6 @@ export const ProjectMentor: React.FC = () => {
   const [addedIds, setAddedIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    loadRecommendations();
-  }, []);
-
   const loadRecommendations = async () => {
     try {
       setLoading(true);
@@ -26,6 +22,10 @@ export const ProjectMentor: React.FC = () => {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    void loadRecommendations();
+  }, []);
 
   const handleAddToPortfolio = async (proj: ProjectRecommendation) => {
     try {

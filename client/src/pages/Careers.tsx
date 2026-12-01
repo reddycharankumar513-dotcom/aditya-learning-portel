@@ -1,8 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { 
-  Briefcase, FileText, Code, CheckCircle, 
-  Sparkles, ArrowRight, BookOpen, Target, Terminal 
+  FileText, Code, CheckCircle, 
+  Sparkles, ArrowRight, Target, Terminal 
 } from 'lucide-react';
 
 export const Careers: React.FC = () => {

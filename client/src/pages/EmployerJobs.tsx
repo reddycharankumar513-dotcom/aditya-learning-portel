@@ -23,10 +23,6 @@ export const EmployerJobs: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  useEffect(() => {
-    loadJobs();
-  }, []);
-
   const loadJobs = async () => {
     try {
       setLoading(true);
@@ -38,6 +34,10 @@ export const EmployerJobs: React.FC = () => {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    void loadJobs();
+  }, []);
 
   const handleCreateJob = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -26,10 +26,6 @@ export const EmployerDashboard: React.FC = () => {
   const [recentApplications, setRecentApplications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    loadDashboard();
-  }, []);
-
   const loadDashboard = async () => {
     try {
       setLoading(true);
@@ -54,6 +50,10 @@ export const EmployerDashboard: React.FC = () => {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    void loadDashboard();
+  }, []);
 
   if (loading) {
     return (
