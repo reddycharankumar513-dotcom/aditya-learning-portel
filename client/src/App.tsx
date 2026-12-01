@@ -4,6 +4,7 @@ import { AuthProvider } from './context/AuthContext';
 import { Navbar } from './components/common/Navbar';
 import { Footer } from './components/common/Footer';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { Home } from './pages/Home';
 
 const lazyPage = <T extends Record<string, any>, K extends keyof T>(
@@ -99,8 +100,14 @@ const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#080B18] text-[#F5F7FF] font-sans selection:bg-[#8065FF] selection:text-white">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-[#8065FF] focus:text-white focus:text-xs focus:font-semibold focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
       {!isAdminRoute && <Navbar />}
-      <main className="flex-1">
+      <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
         {children}
       </main>
       {!isAdminRoute && <Footer />}
@@ -110,12 +117,13 @@ const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
 export function App() {
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <ScrollToTop />
-        <AppLayout>
-          <Suspense fallback={<PageLoader />}>
-            <Routes>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <AuthProvider>
+          <ScrollToTop />
+          <AppLayout>
+            <Suspense fallback={<PageLoader />}>
+              <Routes>
             {/* 1. Public Core Pages */}
             <Route path="/" element={<Home />} />
             <Route path="/about" element={<About />} />
@@ -648,6 +656,7 @@ export function App() {
         </AppLayout>
       </AuthProvider>
     </BrowserRouter>
+    </ErrorBoundary>
   );
 }
 
