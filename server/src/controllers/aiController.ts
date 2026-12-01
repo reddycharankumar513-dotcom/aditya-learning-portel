@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { AIConversation } from '../models/AIConversation.js';
 import { claudeService } from '../services/claudeService.js';
 import { AuthenticatedRequest } from '../middleware/authMiddleware.js';
+import { getAuthUserId } from '../utils/requestHelpers.js';
 
 export const chat = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
@@ -12,10 +13,15 @@ export const chat = async (req: AuthenticatedRequest, res: Response): Promise<vo
       return;
     }
 
+    const authUserId = getAuthUserId(req);
     let conversation;
 
     if (conversationId) {
       conversation = await AIConversation.findById(conversationId);
+      if (conversation && conversation.user && (!authUserId || conversation.user.toString() !== authUserId)) {
+        res.status(403).json({ message: 'Access denied to this conversation session.' });
+        return;
+      }
     }
 
     // Build history array
@@ -85,11 +91,17 @@ export const getConversations = async (req: AuthenticatedRequest, res: Response)
 
 export const getConversation = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
+    const authUserId = getAuthUserId(req);
     const { id } = req.params;
     const conversation = await AIConversation.findById(id);
 
     if (!conversation) {
       res.status(404).json({ message: 'Conversation session not found.' });
+      return;
+    }
+
+    if (conversation.user && (!authUserId || conversation.user.toString() !== authUserId)) {
+      res.status(403).json({ message: 'Access denied to this conversation session.' });
       return;
     }
 
@@ -101,8 +113,19 @@ export const getConversation = async (req: AuthenticatedRequest, res: Response):
 
 export const deleteConversation = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
+    const authUserId = getAuthUserId(req);
+    if (!authUserId) {
+      res.status(401).json({ message: 'Authentication required.' });
+      return;
+    }
+
     const { id } = req.params;
-    await AIConversation.findByIdAndDelete(id);
+    const deleted = await AIConversation.findOneAndDelete({ _id: id, user: authUserId });
+    if (!deleted) {
+      res.status(404).json({ message: 'Conversation session not found or unauthorized.' });
+      return;
+    }
+
     res.json({ message: 'Conversation session deleted.' });
   } catch (err: any) {
     res.status(500).json({ message: err.message || 'Failed to delete conversation.' });

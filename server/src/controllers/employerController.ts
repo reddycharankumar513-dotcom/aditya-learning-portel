@@ -3,7 +3,9 @@ import { Company } from '../models/Company.js';
 import { Opportunity } from '../models/Opportunity.js';
 import { CareerApplication } from '../models/CareerApplication.js';
 import { User } from '../models/User.js';
-import { getAuthUserId } from '../utils/requestHelpers.js';
+import { getAuthUserId, escapeRegex } from '../utils/requestHelpers.js';
+
+const EMPLOYER_PIPELINE_STATUSES = ['applied', 'assessment', 'interview', 'shortlisted', 'offered', 'rejected'] as const;
 
 export const getEmployerProfile = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -143,7 +145,9 @@ export const createJobListing = async (req: Request, res: Response): Promise<voi
 export const getEmployerJobs = async (req: Request, res: Response): Promise<void> => {
   try {
     const userId = getAuthUserId(req);
-    const jobs = await Opportunity.find().sort({ createdAt: -1 });
+    const isAdmin = (req as any).user?.role === 'admin';
+    const filter = isAdmin || !userId ? {} : { postedByEmployer: userId };
+    const jobs = await Opportunity.find(filter).sort({ createdAt: -1 }).lean();
 
     res.json({
       success: true,
@@ -158,24 +162,33 @@ export const discoverTalent = async (req: Request, res: Response): Promise<void>
   try {
     const { skill, role, minScore } = req.query;
 
-    const query: any = { role: 'student' };
+    const query: any = {
+      role: 'student',
+      consentShareProfile: true,
+      isSuspended: { $ne: true },
+    };
     if (minScore) {
-      query.careerReadinessScore = { $gte: parseInt(minScore as string, 10) };
+      const parsedMinScore = parseInt(minScore as string, 10);
+      if (!isNaN(parsedMinScore)) {
+        query.careerReadinessScore = { $gte: Math.max(0, Math.min(100, parsedMinScore)) };
+      }
     }
-    if (role && role !== 'All') {
-      query.preferredRoles = { $in: [new RegExp(role as string, 'i')] };
+    if (role && role !== 'All' && typeof role === 'string') {
+      query.preferredRoles = { $in: [new RegExp(escapeRegex(role.trim()), 'i')] };
     }
 
     const candidates = await User.find(query)
-      .select('name email college degree department graduationYear skills preferredRoles careerReadinessScore readinessBreakdown github linkedin portfolio')
+      .select('name college degree department graduationYear skills preferredRoles careerReadinessScore readinessBreakdown github linkedin portfolio')
       .sort({ careerReadinessScore: -1 })
-      .limit(20);
+      .limit(20)
+      .lean();
 
     // Filter by skill if requested
     let filtered = candidates;
-    if (skill) {
+    if (skill && typeof skill === 'string' && skill.trim()) {
+      const skillTerm = skill.trim().toLowerCase();
       filtered = candidates.filter((c) =>
-        c.skills.some((s) => s.name.toLowerCase().includes((skill as string).toLowerCase()))
+        (c.skills || []).some((s: any) => s.name.toLowerCase().includes(skillTerm))
       );
     }
 
@@ -207,6 +220,18 @@ export const getRecruitmentPipeline = async (req: Request, res: Response): Promi
 export const updateCandidateStage = async (req: Request, res: Response): Promise<void> => {
   try {
     const { applicationId, status, notes, interviewDate } = req.body;
+
+    if (!applicationId) {
+      res.status(400).json({ message: 'Application ID is required' });
+      return;
+    }
+
+    if (status && !EMPLOYER_PIPELINE_STATUSES.includes(status)) {
+      res.status(400).json({
+        message: `Invalid pipeline stage "${status}". Allowed values: ${EMPLOYER_PIPELINE_STATUSES.join(', ')}`,
+      });
+      return;
+    }
 
     const application = await CareerApplication.findById(applicationId);
     if (!application) {

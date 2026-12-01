@@ -64,16 +64,29 @@ export const uploadController = {
         return res.status(401).json({ success: false, message: 'Authentication required' });
       }
 
-      const key = req.query.key as string;
-      if (!key) {
+      const rawKey = req.query.key as string;
+      if (!rawKey) {
         return res.status(400).json({ success: false, message: 'Missing S3 object key query parameter' });
       }
 
-      // Authorization check: Students can download their own files; employers/admins can download resumes & public docs
-      const isOwner = key.includes(`/${userId}/`);
-      const isRecruiterOrAdmin = userRole === 'employer' || userRole === 'admin';
+      const key = rawKey.trim();
+      if (key.includes('..') || key.includes('\\') || !key.startsWith('uploads/')) {
+        return res.status(400).json({ success: false, message: 'Invalid storage object key format' });
+      }
 
-      if (!isOwner && !isRecruiterOrAdmin) {
+      // Expected format: uploads/<category>/<ownerUserId>/<filename>
+      const parts = key.split('/');
+      if (parts.length < 4) {
+        return res.status(400).json({ success: false, message: 'Malformed storage object key' });
+      }
+
+      const category = parts[1];
+      const keyOwnerId = parts[2];
+      const isOwner = keyOwnerId === userId.toString();
+      const isAdmin = userRole === 'admin';
+      const isEmployerAccessingResume = userRole === 'employer' && category === 'resume';
+
+      if (!isOwner && !isAdmin && !isEmployerAccessingResume) {
         return res.status(403).json({
           success: false,
           message: 'Access denied: You do not have permission to access this file',

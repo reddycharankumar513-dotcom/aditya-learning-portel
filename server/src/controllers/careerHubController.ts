@@ -2,7 +2,9 @@ import { Request, Response } from 'express';
 import { Opportunity } from '../models/Opportunity.js';
 import { CareerApplication } from '../models/CareerApplication.js';
 import { User } from '../models/User.js';
-import { getAuthUserId } from '../utils/requestHelpers.js';
+import { getAuthUserId, escapeRegex } from '../utils/requestHelpers.js';
+
+const STUDENT_ALLOWED_STAGES = ['saved', 'applied', 'withdrawn'] as const;
 
 // Pre-seeded Initial Verified Opportunities
 const SEED_OPPORTUNITIES = [
@@ -146,7 +148,7 @@ export const applyToOpportunity = async (req: Request, res: Response): Promise<v
         status: 'applied',
         appliedAt: new Date(),
         notes: notes || '',
-        matchScore: 85,
+        matchScore: 80,
         matchReason: 'Applied with verified Learnova Career Readiness profile.',
       });
     }
@@ -180,7 +182,20 @@ export const getMyApplications = async (req: Request, res: Response): Promise<vo
 export const updateApplicationStage = async (req: Request, res: Response): Promise<void> => {
   try {
     const userId = getAuthUserId(req);
+    const userRole = (req as any).user?.role;
     const { applicationId, status, notes, interviewDate } = req.body;
+
+    if (!userId || !applicationId) {
+      res.status(400).json({ message: 'Application ID and authentication are required' });
+      return;
+    }
+
+    if (status && userRole !== 'employer' && userRole !== 'admin' && !STUDENT_ALLOWED_STAGES.includes(status)) {
+      res.status(403).json({
+        message: `Students cannot self-assign pipeline stage "${status}". Allowed actions: ${STUDENT_ALLOWED_STAGES.join(', ')}.`,
+      });
+      return;
+    }
 
     const application = await CareerApplication.findOne({
       _id: applicationId,
