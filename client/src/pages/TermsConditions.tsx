@@ -1,6 +1,12 @@
 import React from 'react';
 import { FileText, AlertCircle, CheckCircle, Scale } from 'lucide-react';
 
+const EFFECTIVE_DATE = new Date().toLocaleDateString('en-US', {
+  month: 'long',
+  day: 'numeric',
+  year: 'numeric',
+});
+
 export const TermsConditions: React.FC = () => {
   return (
     <div className="py-16 bg-slate-50 min-h-screen">
@@ -14,7 +20,7 @@ export const TermsConditions: React.FC = () => {
             Terms and Conditions
           </h1>
           <p className="text-sm text-slate-500">
-            Effective Date: {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+            Effective Date: {EFFECTIVE_DATE}
           </p>
         </div>
 

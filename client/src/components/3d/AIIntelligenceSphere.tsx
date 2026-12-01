@@ -31,6 +31,12 @@ class CanvasErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySta
   }
 }
 
+// Deterministic PRNG for reproducible particle cloud geometry (React Compiler pure)
+const seededValue = (seed: number): number => {
+  const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+  return x - Math.floor(x);
+};
+
 // Particle field
 function ParticleField({ count = 200 }) {
   const points = useRef<THREE.Points>(null!);
@@ -42,15 +48,15 @@ function ParticleField({ count = 200 }) {
     const tempCol = new THREE.Color();
 
     for (let i = 0; i < count; i++) {
-      const radius = 2.4 + Math.random() * 2.8;
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(2 * Math.random() - 1);
+      const radius = 2.4 + seededValue(i * 4 + 1) * 2.8;
+      const theta = seededValue(i * 4 + 2) * Math.PI * 2;
+      const phi = Math.acos(2 * seededValue(i * 4 + 3) - 1);
 
       pos[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
       pos[i * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
       pos[i * 3 + 2] = radius * Math.cos(phi);
 
-      tempCol.lerpColors(c1, c2, Math.random());
+      tempCol.lerpColors(c1, c2, seededValue(i * 4 + 4));
       col[i * 3] = tempCol.r;
       col[i * 3 + 1] = tempCol.g;
       col[i * 3 + 2] = tempCol.b;

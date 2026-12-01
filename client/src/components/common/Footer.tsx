@@ -1,7 +1,9 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { LearnovaLogo } from './LearnovaLogo';
-import { Sparkles, Shield, Heart, Globe, Code, Share2 } from 'lucide-react';
+import { Shield, Globe, Code, Share2 } from 'lucide-react';
+
+const CURRENT_YEAR = new Date().getFullYear();
 
 export const Footer: React.FC = () => {
   return (
@@ -154,7 +156,7 @@ export const Footer: React.FC = () => {
         {/* Bottom Bar */}
         <div className="mt-14 pt-8 border-t border-white/[0.06] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
           <p className="text-[#6B7A99]">
-            © {new Date().getFullYear()} LEARNOVA Inc. All rights reserved. Built with precision for students & engineers.
+            © {CURRENT_YEAR} LEARNOVA Inc. All rights reserved. Built with precision for students & engineers.
           </p>
           <div className="flex items-center gap-4 text-[#6B7A99]">
             <span className="flex items-center gap-1">

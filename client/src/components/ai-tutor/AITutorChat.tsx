@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { 
   Sparkles, Send, Plus, Trash2, Bot, User as UserIcon, 
   Copy, Check, Code, Lightbulb, BookOpen, AlertCircle, RefreshCw
@@ -10,6 +10,12 @@ import { useAuth } from '../../context/AuthContext';
 interface AITutorChatProps {
   initialPrompt?: string;
 }
+
+const makeMessage = (role: 'user' | 'assistant', content: string): AIMessage => ({
+  role,
+  content,
+  timestamp: new Date().toISOString(),
+});
 
 export const AITutorChat: React.FC<AITutorChatProps> = ({ initialPrompt = '' }) => {
   const { user, isAuthenticated } = useAuth();
@@ -33,28 +39,24 @@ export const AITutorChat: React.FC<AITutorChatProps> = ({ initialPrompt = '' }) 
     'Give me a project idea using React and Node.js.',
   ];
 
-  // Scroll to bottom when new messages appear
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, loading]);
+  const selectConversation = useCallback((conv: AIConversation) => {
+    setActiveConversationId(conv._id);
+    setMessages(conv.messages);
+    setErrorNotice(null);
+  }, []);
 
-  // Load existing conversations if authenticated
-  useEffect(() => {
-    if (isAuthenticated) {
-      loadConversations();
-    } else {
-      // Unauthenticated demo greeting
-      setMessages([
-        {
-          role: 'assistant',
-          content: 'Hello! I am ADITYA AI Tutor, powered by Claude. How can I help you master technology concepts today? You can ask me to explain algorithms, review code, suggest study schedules, or break down machine learning math!',
-          timestamp: new Date().toISOString(),
-        },
-      ]);
-    }
-  }, [isAuthenticated]);
+  const startNewConversation = useCallback(() => {
+    setActiveConversationId(null);
+    setMessages([
+      makeMessage(
+        'assistant',
+        `Welcome to a new learning session! I adapt explanations to your ${skillLevel} level. Select a suggested topic below or type your technical question.`
+      ),
+    ]);
+    setErrorNotice(null);
+  }, [skillLevel]);
 
-  const loadConversations = async () => {
+  const loadConversations = useCallback(async () => {
     try {
       const res = await aiService.getConversations();
       setConversations(res.conversations);
@@ -66,25 +68,26 @@ export const AITutorChat: React.FC<AITutorChatProps> = ({ initialPrompt = '' }) 
     } catch (err) {
       console.warn('Could not load conversations:', err);
     }
-  };
+  }, [activeConversationId, selectConversation, startNewConversation]);
 
-  const selectConversation = (conv: AIConversation) => {
-    setActiveConversationId(conv._id);
-    setMessages(conv.messages);
-    setErrorNotice(null);
-  };
+  // Scroll to bottom when new messages appear
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, loading]);
 
-  const startNewConversation = () => {
-    setActiveConversationId(null);
-    setMessages([
-      {
-        role: 'assistant',
-        content: `Welcome to a new learning session! I adapt explanations to your ${skillLevel} level. Select a suggested topic below or type your technical question.`,
-        timestamp: new Date().toISOString(),
-      },
-    ]);
-    setErrorNotice(null);
-  };
+  // Load existing conversations if authenticated
+  useEffect(() => {
+    if (isAuthenticated) {
+      void loadConversations();
+    } else {
+      setMessages([
+        makeMessage(
+          'assistant',
+          'Hello! I am LEARNOVA AI Tutor. How can I help you master technology concepts today? You can ask me to explain algorithms, review code, suggest study schedules, or break down machine learning math!'
+        ),
+      ]);
+    }
+  }, [isAuthenticated, loadConversations]);
 
   const handleDeleteConversation = async (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
@@ -104,11 +107,7 @@ export const AITutorChat: React.FC<AITutorChatProps> = ({ initialPrompt = '' }) 
     if (!textToSend.trim() || loading) return;
 
     setErrorNotice(null);
-    const userMsg: AIMessage = {
-      role: 'user',
-      content: textToSend.trim(),
-      timestamp: new Date().toISOString(),
-    };
+    const userMsg: AIMessage = makeMessage('user', textToSend.trim());
 
     setMessages((prev) => [...prev, userMsg]);
     setInputMessage('');
@@ -133,11 +132,10 @@ export const AITutorChat: React.FC<AITutorChatProps> = ({ initialPrompt = '' }) 
       // Graceful fallback response in UI
       setMessages((prev) => [
         ...prev,
-        {
-          role: 'assistant',
-          content: `Notice: ${err.message || 'The AI Tutor encountered an error communicating with the Claude service.'}\n\nPlease verify that your server is running and your ANTHROPIC_API_KEY environment variable is configured.`,
-          timestamp: new Date().toISOString(),
-        },
+        makeMessage(
+          'assistant',
+          `Notice: ${err.message || 'The AI Tutor encountered an error communicating with the AI service.'}\n\nPlease verify that your backend server is running and AI provider credentials are configured.`
+        ),
       ]);
     } finally {
       setLoading(false);
