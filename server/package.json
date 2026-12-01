@@ -10,7 +10,7 @@
     "start": "node dist/server.js",
     "seed": "tsx src/seeds/seedData.ts",
     "migrate:firestore": "tsx src/scripts/migrateMongoToFirestore.ts",
-    "test": "tsx src/tests/learnova.test.ts && tsx src/tests/admin.test.ts && tsx src/tests/aiIntegration.test.ts && tsx src/tests/razorpayLive.test.ts && tsx src/tests/mobilePayment.test.ts && tsx src/tests/firebaseAndMultiAI.test.ts"
+    "test": "tsx src/tests/learnova.test.ts && tsx src/tests/admin.test.ts && tsx src/tests/aiIntegration.test.ts && tsx src/tests/razorpayLive.test.ts && tsx src/tests/mobilePayment.test.ts && tsx src/tests/firebaseAndMultiAI.test.ts && tsx src/tests/securityAndHelpers.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
