@@ -1,18 +1,41 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { LearnovaLogo } from './LearnovaLogo';
-import { 
-  Menu, X, Sparkles, Trophy, FileText, Briefcase, 
-  User as UserIcon, LogOut, LayoutDashboard, Shield, ChevronDown, CheckCircle2, Building2
+import {
+  Menu, X, Sparkles, Trophy, FileText, Briefcase,
+  User as UserIcon, LogOut, LayoutDashboard, Shield, ChevronDown, Building2
 } from 'lucide-react';
 
 export const Navbar: React.FC = () => {
   const { user, isAuthenticated, isAdmin, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
   const location = useLocation();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setUserDropdownOpen(false);
+        setMobileMenuOpen(false);
+      }
+    };
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setUserDropdownOpen(false);
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, []);
 
   const handleLogout = () => {
     logout();
@@ -46,7 +69,7 @@ export const Navbar: React.FC = () => {
           </Link>
 
           {/* Desktop Navigation Links */}
-          <nav className="hidden xl:flex items-center gap-1.5">
+          <nav aria-label="Primary navigation" className="hidden xl:flex items-center gap-1.5">
             {navLinks.map((item) => {
               const active = isActive(item.path);
               return (
@@ -80,10 +103,14 @@ export const Navbar: React.FC = () => {
             </Link>
 
             {isAuthenticated && user ? (
-              <div className="relative">
+              <div className="relative" ref={dropdownRef}>
                 <button
+                  type="button"
                   onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-                  className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-learnova-bg-card hover:bg-learnova-bg-cardHover text-white font-medium text-sm transition-all border border-white/10 shadow-card-dark"
+                  aria-expanded={userDropdownOpen}
+                  aria-haspopup="menu"
+                  aria-label="Open account menu"
+                  className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-learnova-bg-card hover:bg-learnova-bg-cardHover text-white font-medium text-sm transition-all border border-white/10 shadow-card-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8065FF]"
                 >
                   <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#8065FF] to-[#32C8F5] text-white flex items-center justify-center font-bold text-xs uppercase shadow-glow-violet">
                     {user.name.charAt(0)}
@@ -101,7 +128,11 @@ export const Navbar: React.FC = () => {
 
                 {/* Dropdown Menu */}
                 {userDropdownOpen && (
-                  <div className="absolute right-0 mt-2 w-64 glass-panel rounded-2xl shadow-card-dark border border-white/10 py-2.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+                  <div
+                    role="menu"
+                    aria-label="Account menu"
+                    className="absolute right-0 mt-2 w-64 glass-panel rounded-2xl shadow-card-dark border border-white/10 py-2.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150"
+                  >
                     <div className="px-4 py-2 border-b border-white/10">
                       <p className="text-xs font-semibold text-white">{user.name}</p>
                       <p className="text-[11px] text-[#A6B0C8] truncate">{user.email}</p>
@@ -217,11 +248,14 @@ export const Navbar: React.FC = () => {
           {/* Mobile Menu Button */}
           <div className="flex items-center gap-2 xl:hidden">
             <button
+              type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2.5 rounded-xl text-[#A6B0C8] hover:text-white hover:bg-white/10 transition-colors"
-              aria-label="Toggle mobile menu"
+              className="p-2.5 rounded-xl text-[#A6B0C8] hover:text-white hover:bg-white/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8065FF]"
+              aria-label={mobileMenuOpen ? 'Close mobile menu' : 'Open mobile menu'}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-navigation-drawer"
             >
-              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+              {mobileMenuOpen ? <X className="w-6 h-6" aria-hidden="true" /> : <Menu className="w-6 h-6" aria-hidden="true" />}
             </button>
           </div>
         </div>
@@ -229,7 +263,10 @@ export const Navbar: React.FC = () => {
 
       {/* Mobile Menu Drawer */}
       {mobileMenuOpen && (
-        <div className="xl:hidden bg-[#080B18]/95 backdrop-blur-2xl border-b border-white/10 px-4 pt-2 pb-6 space-y-2 animate-in slide-in-from-top-4 duration-200">
+        <div
+          id="mobile-navigation-drawer"
+          className="xl:hidden bg-[#080B18]/95 backdrop-blur-2xl border-b border-white/10 px-4 pt-2 pb-6 space-y-2 animate-in slide-in-from-top-4 duration-200"
+        >
           <div className="space-y-1">
             {navLinks.map((item) => (
               <Link
